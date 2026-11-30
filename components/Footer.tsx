@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import {
@@ -102,6 +103,16 @@ export default function Footer() {
   // controls which 2 surface here by reordering in the admin panel.
   const shopExtraWeaves = sareeCategories.slice(0, 2);
   const shopExtraCollections = collections.slice(0, 2);
+
+  // Weaves column caps at 5 visible items so the footer stays compact
+  // when the admin catalogues 10+ weave categories. Overflow sits behind
+  // a "More" disclosure the user can expand in-place.
+  const WEAVES_INITIAL = 5;
+  const [weavesExpanded, setWeavesExpanded] = useState(false);
+  const visibleWeaves = weavesExpanded
+    ? sareeCategories
+    : sareeCategories.slice(0, WEAVES_INITIAL);
+  const hasHiddenWeaves = sareeCategories.length > WEAVES_INITIAL;
 
   return (
     <footer className="bg-maroon-deep text-ivory">
@@ -261,17 +272,32 @@ export default function Footer() {
           <div>
             <ColumnTitle>Weaves</ColumnTitle>
             <ul className="space-y-2.5">
-              {/* Weaves column — every admin-flagged saree category. Renders
-                  nothing until the fetch resolves, same as the Hero / Explore
-                  sections; the admin's Category list is the source of truth
-                  so renames/reorders show up here on the next load. */}
-              {sareeCategories.map((c) => (
+              {/* First WEAVES_INITIAL (5) saree categories are always
+                  visible; anything beyond sits behind a "More" toggle so
+                  the column doesn't grow unbounded as the admin adds
+                  weaves. Admin's category order drives which 5 surface
+                  by default. */}
+              {visibleWeaves.map((c) => (
                 <li key={c._id}>
                   <FooterLink href={`/shop?cat=${encodeURIComponent(c._id)}`} className={linkCls}>
                     {c.name}
                   </FooterLink>
                 </li>
               ))}
+              {hasHiddenWeaves && (
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => setWeavesExpanded((v) => !v)}
+                    className={`${linkCls} cursor-pointer text-left`}
+                    aria-expanded={weavesExpanded}
+                  >
+                    {weavesExpanded
+                      ? 'Less'
+                      : `More (${sareeCategories.length - WEAVES_INITIAL})`}
+                  </button>
+                </li>
+              )}
             </ul>
           </div>
 
