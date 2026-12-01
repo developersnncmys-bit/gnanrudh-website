@@ -23,26 +23,68 @@ type Store = {
   hours: string;
   tier: string;
   mapsQuery: string;
+  // Optional overrides for the embedded map + "Get Directions" link.
+  // When a store has a canonical Google Maps place (CID / Place ID), its
+  // embed and click URLs are pinned exactly to the business rather than
+  // being approximated from the address string. Fall back to the derived
+  // URLs when these aren't set.
+  embedSrc?: string;
+  placeUrl?: string;
 };
 
-// TODO: replace the placeholder fields below with the real Nellore
-// storefront details (address line, phone number, hours) before launch.
-const STORES: Store[] = [
-  {
-    id: 'nellore',
-    city: 'Nellore',
-    name: 'House Of GnanRudh — Nellore',
-    tagline: 'Our flagship atelier',
-    image: '/homebanner/store.png',
-    address: 'Shop No. 12, Trunk Road, Nellore, Andhra Pradesh 524001',
-    phone: '+91 98765 43210',
-    hours: 'Mon – Sat · 10:00 AM – 9:00 PM  ·  Sun · 11:00 AM – 8:00 PM',
-    tier: 'Flagship · Bridal Suite · Heirloom Collection',
-    mapsQuery: 'Shop+No+12+Trunk+Road+Nellore+Andhra+Pradesh+524001',
-  },
-];
+// Fallback store roster. Each field is independently overridden by the
+// admin's Settings → Store when the public settings endpoint returns a
+// non-empty value — so a store with only a phone set still shows the
+// admin phone but keeps the sample address below until that's set too.
+const FALLBACK_STORE: Store = {
+  id: 'nellore',
+  city: 'Nellore',
+  name: 'House Of GnanRudh — Nellore',
+  tagline: 'Our flagship atelier',
+  image: '/homebanner/store.png',
+  address: 'Shop No. 12, Trunk Road, Nellore, Andhra Pradesh 524001',
+  phone: '+91 98765 43210',
+  hours: 'Mon – Sat · 10:00 AM – 9:00 PM  ·  Sun · 11:00 AM – 8:00 PM',
+  tier: 'Flagship · Bridal Suite · Heirloom Collection',
+  mapsQuery: 'Shop+No+12+Trunk+Road+Nellore+Andhra+Pradesh+524001',
+  // Pinned to the real HOUSE OF GNANRUDH Google Maps listing (FTID
+  // 0x3a4c9376e8c56845:0xa3c4a043fe7049a7, CID 11800733137509566887)
+  // so the embedded map lands on the business pin itself instead of
+  // Google's best-guess for the address string.
+  embedSrc: 'https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3863.5674690866836!2d79.8856824!3d14.452072699999999!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x3a4c9376e8c56845%3A0xa3c4a043fe7049a7!2sHOUSE%20OF%20GNANRUDH!5e0!3m2!1sen!2sin!4v1796117608133!5m2!1sen!2sin',
+  placeUrl: 'https://www.google.com/maps?cid=11800733137509566887&g_mp=CiVnb29nbGUubWFwcy5wbGFjZXMudjEuUGxhY2VzLkdldFBsYWNlEAMYASAF',
+};
 
-export default function StoresPage() {
+// Server-side fetch of the admin's boutique settings. Public endpoint, no
+// auth. Short revalidate so admin edits land on the next pageview within
+// a minute without a redeploy; still cached between requests so the
+// backend isn't hit on every visit. Failure falls back to the sample
+// values above so the page always renders something coherent.
+async function loadStores(): Promise<Store[]> {
+  const base = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
+  try {
+    const res = await fetch(`${base.replace(/\/$/, '')}/api/public/settings/store`, {
+      next: { revalidate: 60 },
+    });
+    if (!res.ok) return [FALLBACK_STORE];
+    const s = (await res.json()) as { name?: string; address?: string; phone?: string };
+    // Collapse multiline address to single-line for the stores card; the
+    // card renders it on one line with the city under the heading.
+    const address = (s.address || '').trim().replace(/\n+/g, ', ');
+    return [{
+      ...FALLBACK_STORE,
+      name: s.name ? `${s.name} — ${FALLBACK_STORE.city}` : FALLBACK_STORE.name,
+      address: address || FALLBACK_STORE.address,
+      phone: s.phone || FALLBACK_STORE.phone,
+      mapsQuery: address ? encodeURIComponent(address).replace(/%20/g, '+') : FALLBACK_STORE.mapsQuery,
+    }];
+  } catch {
+    return [FALLBACK_STORE];
+  }
+}
+
+export default async function StoresPage() {
+  const STORES = await loadStores();
   return (
     <main className="bg-white text-ink">
       {/* Page header — editorial, no photograph. */}
@@ -102,8 +144,11 @@ function StoreBlock({ store, index }: { store: Store; index: number }) {
   // Alternate image ↔ info side on desktop so the roster reads as a
   // scroll of varied compositions instead of a single rigid grid.
   const flip = index % 2 === 1;
-  const mapSrc = `https://www.google.com/maps?q=${store.mapsQuery}&output=embed`;
-  const dirUrl = `https://www.google.com/maps/dir/?api=1&destination=${store.mapsQuery}`;
+  // Prefer the store's pinned embed + place URL when set (accurate pin on
+  // the real business). Fall back to query-string URLs built from the
+  // address so stores without a canonical Maps listing still render.
+  const mapSrc = store.embedSrc || `https://www.google.com/maps?q=${store.mapsQuery}&output=embed`;
+  const dirUrl = store.placeUrl || `https://www.google.com/maps/dir/?api=1&destination=${store.mapsQuery}`;
 
   return (
     <article className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-stretch">

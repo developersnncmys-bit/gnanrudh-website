@@ -2,9 +2,23 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
+import { useLiveStoreSettings } from '@/lib/catalog';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MOBILE_RE = /^[6-9]\d{9}$/;
+
+// Fallbacks used when the admin hasn't populated Settings → Store yet.
+// Hours aren't admin-managed so they stay hardcoded.
+const FALLBACK = {
+  name: 'House Of GnanRudh',
+  address: 'Shop No. 12, Trunk Road\nNellore, Andhra Pradesh 524001\nIndia',
+  phoneLabel: '+91 98765 43210',
+  email: 'hello@houseofgnanrudh.com',
+};
+
+const telHref = (phone: string) => `tel:${phone.replace(/[^+\d]/g, '')}`;
+// Whatsapp expects a bare international number (no +, no spaces).
+const waHref = (phone: string) => `https://wa.me/${phone.replace(/[^\d]/g, '')}`;
 
 type Subject =
   | 'general'
@@ -24,6 +38,14 @@ const SUBJECTS: { id: Subject; label: string }[] = [
 ];
 
 export default function ContactView() {
+  // Boutique contact details come from the admin's Settings → Store;
+  // each falls back to the sample values above independently.
+  const { store } = useLiveStoreSettings();
+  const storeName = store.name || FALLBACK.name;
+  const storeAddress = (store.address || FALLBACK.address).trim();
+  const storePhone = store.phone || FALLBACK.phoneLabel;
+  const storeEmail = store.email || FALLBACK.email;
+
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [email, setEmail] = useState('');
@@ -309,19 +331,19 @@ export default function ContactView() {
               icon={<IconMail />}
               title="Email"
               body="Care team — replies within one working day."
-              action={{ href: 'mailto:hello@houseofgnanrudh.com', label: 'hello@houseofgnanrudh.com' }}
+              action={{ href: `mailto:${storeEmail}`, label: storeEmail }}
             />
             <ContactCard
               icon={<IconPhone />}
               title="Phone"
               body="Mon – Sat · 10:00 AM – 9:00 PM  ·  Sun · 11:00 AM – 8:00 PM (IST)"
-              action={{ href: 'tel:+919876543210', label: '+91 98765 43210' }}
+              action={{ href: telHref(storePhone), label: storePhone }}
             />
             <ContactCard
               icon={<IconWhatsApp />}
               title="WhatsApp"
               body="Quick order help, dispatch updates and styling questions."
-              action={{ href: 'https://wa.me/919876543210', label: 'Chat on WhatsApp', external: true }}
+              action={{ href: waHref(storePhone), label: 'Chat on WhatsApp', external: true }}
             />
 
             <div className="bg-bone border border-gold-deep/20 p-6">
@@ -332,21 +354,23 @@ export default function ContactView() {
                 Nellore Boutique
               </h3>
               <p className="text-sm text-ink/80 leading-relaxed">
-                House Of GnanRudh<br />
-                Shop No. 12, Trunk Road<br />
-                Nellore, Andhra Pradesh 524001<br />
-                India
+                {storeName}<br />
+                {storeAddress.split('\n').map((line, i) => (
+                  <span key={i}>{line}<br /></span>
+                ))}
               </p>
               <p className="mt-3 text-xs text-ink/60 leading-relaxed">
                 Mon – Sat · 10:00 AM – 9:00 PM<br />
                 Sun · 11:00 AM – 8:00 PM
               </p>
-              <Link
-                href="/stores"
+              <a
+                href="https://www.google.com/maps?cid=11800733137509566887&g_mp=CiVnb29nbGUubWFwcy5wbGFjZXMudjEuUGxhY2VzLkdldFBsYWNlEAMYASAF"
+                target="_blank"
+                rel="noopener noreferrer"
                 className="inline-flex items-center gap-1.5 mt-4 text-[0.7rem] font-semibold tracking-[0.14em] uppercase text-ink border-b border-gold-deep/40 hover:border-ink pb-0.5 transition-colors"
               >
                 View on map
-              </Link>
+              </a>
             </div>
 
             <div className="border border-ink/10 p-6">

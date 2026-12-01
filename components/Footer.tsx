@@ -13,21 +13,30 @@ import {
 } from 'react-icons/fa6';
 import { LuMapPin, LuPhone, LuMail, LuArrowRight } from 'react-icons/lu';
 import { navHref } from '@/lib/soft-launch';
-import { useLiveCategories, useLiveOccasions } from '@/lib/catalog';
+import { useLiveCategories, useLiveOccasions, useLiveStoreSettings } from '@/lib/catalog';
 
-const BOUTIQUE = {
-  addressLine1: 'Shop No. 12, Trunk Road',
-  addressLine2: 'Nellore, Andhra Pradesh 524001',
-  mapsHref:
-    'https://www.google.com/maps/search/?api=1&query=Shop+No.+12%2C+Trunk+Road%2C+Nellore%2C+Andhra+Pradesh+524001',
+// Fallback values used when the admin hasn't filled in Settings → Store yet
+// or the public /settings/store call hasn't resolved on first paint. The
+// footer picks each field independently, so a store with only a phone set
+// still renders the admin's phone but keeps the sample address below until
+// that's set too. `hours` isn't admin-managed yet — kept hardcoded.
+const BOUTIQUE_FALLBACK = {
+  address: 'Shop No. 12, Trunk Road\nNellore, Andhra Pradesh 524001',
   phoneLabel: '+91 98765 43210',
-  phoneHref: 'tel:+919876543210',
   email: 'hello@houseofgnanrudh.com',
-  hours: [
-    { days: 'Monday – Saturday', time: '10:00 AM – 9:00 PM' },
-    { days: 'Sunday', time: '11:00 AM – 8:00 PM' },
-  ],
 };
+
+const HOURS = [
+  { days: 'Monday – Saturday', time: '10:00 AM – 9:00 PM' },
+  { days: 'Sunday', time: '11:00 AM – 8:00 PM' },
+];
+
+// Strip everything except + and digits so the admin can type "+91 98765
+// 43210" / "+91-98765-43210" / "+91 (98765) 43210" and we still produce a
+// dialable tel: URI.
+const telHref = (phone: string) => `tel:${phone.replace(/[^+\d]/g, '')}`;
+const mapsHref = (address: string) =>
+  `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address.replace(/\n/g, ', '))}`;
 
 // Soft-launch helper — identical to a <Link>, but during the gated
 // pre-launch it renders as an inert <span> with the same classes so
@@ -86,6 +95,16 @@ export default function Footer() {
   const { categories: sareeCategories } = useLiveCategories({ sareeOnly: true });
   const { categories: allCategories } = useLiveCategories({ sareeOnly: false });
   const { occasions: liveOccasions } = useLiveOccasions();
+  // Boutique contact details come from the admin's Settings → Store. Each
+  // field falls back to the sample values above independently so a store
+  // that has only filled in phone + email still shows them while keeping
+  // the placeholder address until that's set too.
+  const { store } = useLiveStoreSettings();
+  const addressBlock = (store.address || BOUTIQUE_FALLBACK.address).trim();
+  const [addressLine1, ...restAddr] = addressBlock.split('\n').map((l) => l.trim()).filter(Boolean);
+  const addressLine2 = restAddr.join(', ');
+  const phoneLabel = store.phone || BOUTIQUE_FALLBACK.phoneLabel;
+  const email = store.email || BOUTIQUE_FALLBACK.email;
   // Non-saree categories go under "Collections" (Cotton & Handloom,
   // Designer & Party Wear, etc.). sareeCategories handles the Weaves column
   // on its own so we don't double-list.
@@ -217,10 +236,9 @@ export default function Footer() {
             draggable={false}
           />
           <p className="mt-4 text-sm md:text-base text-ivory/70 leading-relaxed">
-            A house of heirloom silk sarees — Kanjeevaram, Banarasi, Mysore
-            Silk, Mangalagiri, Pochampally, Gadwal, Patola and more. Each
-            drape is hand-woven, hand-finished, and made to be passed on
-            across generations. Shipped worldwide from India.
+            A house of heirloom silk sarees. Each drape is hand-woven,
+            hand-finished, and made to be passed on across generations.
+            Shipped worldwide from India.
           </p>
         </div>
 
@@ -331,12 +349,11 @@ export default function Footer() {
               <li className="flex items-start gap-3 text-ivory/80">
                 <LuMapPin size={18} strokeWidth={1.75} className="mt-0.5 shrink-0" aria-hidden />
                 <span className="text-sm leading-snug">
-                  {BOUTIQUE.addressLine1}
-                  <br />
-                  {BOUTIQUE.addressLine2}
+                  {addressLine1}
+                  {addressLine2 ? (<><br />{addressLine2}</>) : null}
                   <br />
                   <a
-                    href={BOUTIQUE.mapsHref}
+                    href={mapsHref(addressBlock)}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-block mt-1 text-xs text-ivory/70 hover:text-ivory underline underline-offset-4 transition-colors"
@@ -347,24 +364,24 @@ export default function Footer() {
               </li>
               <li>
                 <a
-                  href={BOUTIQUE.phoneHref}
+                  href={telHref(phoneLabel)}
                   className="flex items-center gap-3 text-ivory/80 hover:text-ivory transition-colors"
                 >
                   <LuPhone size={18} strokeWidth={1.75} className="shrink-0" aria-hidden />
-                  <span className="text-sm">{BOUTIQUE.phoneLabel}</span>
+                  <span className="text-sm">{phoneLabel}</span>
                 </a>
               </li>
               <li>
                 <a
-                  href={`mailto:${BOUTIQUE.email}`}
+                  href={`mailto:${email}`}
                   className="flex items-center gap-3 text-ivory/80 hover:text-ivory transition-colors"
                 >
                   <LuMail size={18} strokeWidth={1.75} className="shrink-0" aria-hidden />
-                  <span className="text-sm break-all">{BOUTIQUE.email}</span>
+                  <span className="text-sm break-all">{email}</span>
                 </a>
               </li>
               <li className="pt-1 space-y-1.5">
-                {BOUTIQUE.hours.map((h) => (
+                {HOURS.map((h) => (
                   <div
                     key={h.days}
                     className="flex items-baseline justify-between gap-4 text-xs text-ivory/65"

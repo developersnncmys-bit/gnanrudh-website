@@ -15,8 +15,8 @@
 
 import { useEffect, useState } from 'react';
 import {
-  productsApi, journalApi, reviewsApi, categoriesApi, priceRangesApi, occasionsApi, homeBannersApi,
-  type ServerReview, type ServerCategory, type ServerPriceRange, type ServerOccasion, type ServerHomeBanner,
+  productsApi, journalApi, reviewsApi, categoriesApi, priceRangesApi, occasionsApi, homeBannersApi, storeSettingsApi,
+  type ServerReview, type ServerCategory, type ServerPriceRange, type ServerOccasion, type ServerHomeBanner, type ServerStoreSettings,
 } from './api';
 import { mapProductToSaree, mapArticleToPost } from './transforms';
 import type { Saree } from './sarees';
@@ -190,6 +190,25 @@ export function useLiveHomeBanners(): { banners: Record<string, ServerHomeBanner
     return () => { alive = false; };
   }, []);
   return { banners, loading };
+}
+
+// Boutique contact block (address, phone, email). Pulled from the admin's
+// Settings → Store page so changes made there flow into the footer, the
+// Contact page, and any other "visit us" surface without a redeploy.
+// Returns empty strings while loading / on error so callers can fall back
+// to their own defaults instead of flashing a blank card.
+export function useLiveStoreSettings(): { store: ServerStoreSettings; loading: boolean } {
+  const [store, setStore] = useState<ServerStoreSettings>({ name: '', address: '', phone: '', email: '', site: '' });
+  const [loading, setLoading] = useState(true);
+  useEffect(() => {
+    let alive = true;
+    storeSettingsApi.get()
+      .then((s) => alive && setStore(s))
+      .catch(() => { /* keep empty — caller falls back to hardcoded defaults */ })
+      .finally(() => alive && setLoading(false));
+    return () => { alive = false; };
+  }, []);
+  return { store, loading };
 }
 
 export function useLivePost(slug: string): { post: BlogPost | null; loading: boolean } {

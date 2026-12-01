@@ -224,6 +224,18 @@ export const homeBannersApi = {
   list: () => api<{ items: ServerHomeBanner[] }>(`/api/public/home-banners`, { auth: false }),
 };
 
+export type ServerStoreSettings = {
+  name: string;
+  address: string;
+  phone: string;
+  email: string;
+  site: string;
+};
+
+export const storeSettingsApi = {
+  get: () => api<ServerStoreSettings>(`/api/public/settings/store`, { auth: false }),
+};
+
 export const journalApi = {
   list: (params: { type?: string; limit?: number; skip?: number } = {}) =>
     api<ServerListResponse<ServerArticle>>(`/api/public/journal?${qs(params)}`, { auth: false }),
