@@ -276,21 +276,17 @@ export default function CheckoutPopup() {
   };
 
   // Release server-side piece reservation when the payment doesn't go
-  // through. Previously the paymentApi.cancel call was fire-and-forget
-  // with a swallowed catch — if it failed (network blip, 500), the pieces
-  // stayed Reserved and the next customer couldn't buy that variant until
-  // a cron cleaned up stale orders. Now we surface the failure as a toast
-  // + console entry so the user knows to reach out, and the admin sees
-  // the orphan in the orders list.
+  // through. If the release call itself fails (network blip, 500 from
+  // the backend) we log it and let the user continue to the cancelled
+  // page anyway — the admin dashboard will show the orphan order and a
+  // cron will reap stale reservations. Better to show the clean
+  // cancelled page than a modal blocking alert they have to dismiss.
   const releaseServerReservation = async (orderId: string, reason: string) => {
     try {
       await paymentApi.cancel(orderId);
     } catch (err) {
       const msg = (err as Error).message || 'unknown error';
       console.error(`[checkout] paymentApi.cancel failed for ${orderId} (${reason}):`, msg);
-      alert(
-        `We couldn't release your order's reservation automatically (ref ${orderId}). Our team will tidy it up — you were NOT charged. Please contact support if you need this cleared immediately.`,
-      );
     }
   };
 
@@ -525,25 +521,39 @@ export default function CheckoutPopup() {
         onDismiss: async () => {
           // User closed the modal without paying. Release the reserved
           // pieces so stock becomes available to others, mark the order
-          // Cancelled on the server, AND mirror the cancel into the local
-          // orders store so the Account page's "Placed" badge immediately
-          // flips to "Cancelled" without waiting for a page reload.
+          // Cancelled on the server, mirror the cancel into the local
+          // orders store so the Account page's "Placed" badge flips to
+          // "Cancelled" instantly, then land them on the dedicated
+          // payment-cancelled page explaining what happened and offering
+          // Retry / Continue shopping routes. Without the redirect the
+          // shopper was stuck on the frozen checkout popup.
           setPlacing(false); placingRef.current = false;
           cancelOrder(serverOrder._id, 'payment-dismissed');
           await releaseServerReservation(serverOrder._id, 'dismissed');
+          closeAllAndGo(`/payment/cancelled?reason=cancelled&id=${encodeURIComponent(serverOrder._id)}`);
         },
         onFailure: async () => {
+          // Razorpay fired a payment.failed event — card declined, OTP
+          // mismatch, wallet timeout, etc. Mirror the same release +
+          // cancel flow as onDismiss and land them on the cancelled
+          // page with reason='failed' so the copy reflects a decline
+          // rather than a user-initiated cancel.
           setPlacing(false); placingRef.current = false;
           cancelOrder(serverOrder._id, 'payment-failed');
           await releaseServerReservation(serverOrder._id, 'failed');
-          alert('Payment failed. Please try again or pick a different payment method.');
+          closeAllAndGo(`/payment/cancelled?reason=failed&id=${encodeURIComponent(serverOrder._id)}`);
         },
       });
     } catch (err) {
+      // Razorpay script wouldn't open at all (adblocker, blocked popup,
+      // network blip during script load). Treat as a failure and route
+      // the shopper to the same cancelled page so they aren't stranded.
+      // The console.error retains the raw message for debugging.
+      console.error('[checkout] razorpay failed to open:', (err as Error).message);
       setPlacing(false); placingRef.current = false;
       cancelOrder(serverOrder._id, 'razorpay-open-failed');
       await releaseServerReservation(serverOrder._id, 'open-failed');
-      alert(`Payment could not open: ${(err as Error).message}`);
+      closeAllAndGo(`/payment/cancelled?reason=failed&id=${encodeURIComponent(serverOrder._id)}`);
     }
   };
 

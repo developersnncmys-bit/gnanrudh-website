@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useReviews, type Review } from '@/lib/reviews';
+import { useReviews } from '@/lib/reviews';
 
 export default function ProductReviews({
   productId,
@@ -10,8 +10,19 @@ export default function ProductReviews({
   productId: string;
   productName: string;
 }) {
-  const { reviews, hydrated, add, count, average } = useReviews(productId);
+  const { reviews, hydrated, count, average, canReview, alreadyReviewed, signedIn, submit, submitting } = useReviews(productId);
   const [open, setOpen] = useState(false);
+  const [pendingNotice, setPendingNotice] = useState(false);
+
+  // Secondary line explaining the button's state. Keeps the shopper
+  // oriented without a toast.
+  const buttonHint = pendingNotice
+    ? 'Thanks — your review is awaiting moderation and will appear once approved.'
+    : alreadyReviewed
+      ? 'You have already reviewed this product.'
+      : !signedIn
+        ? 'Sign in to write a review.'
+        : '';
 
   return (
     <section className="bg-white border-t border-gray-200">
@@ -32,11 +43,16 @@ export default function ProductReviews({
                   ? 'Be the first to write a review'
                   : `${average.toFixed(1)} out of 5 · ${count} ${count === 1 ? 'review' : 'reviews'}`}
               </div>
+              {buttonHint && (
+                <div className="text-xs text-gray-500 mt-1.5 max-w-sm">{buttonHint}</div>
+              )}
             </div>
             <button
               type="button"
-              onClick={() => setOpen(true)}
-              className="bg-gray-900 text-white px-6 py-2.5 text-sm font-bold uppercase tracking-wide hover:bg-maroon-deep transition-colors"
+              onClick={() => canReview && setOpen(true)}
+              disabled={!canReview}
+              title={!canReview ? buttonHint : undefined}
+              className="bg-gray-900 text-white px-6 py-2.5 text-sm font-bold uppercase tracking-wide hover:bg-maroon-deep transition-colors disabled:bg-gray-400 disabled:cursor-not-allowed"
             >
               Write a Review
             </button>
@@ -51,6 +67,9 @@ export default function ProductReviews({
                     <div className="flex items-center gap-2">
                       <Stars value={r.rating} size={14} />
                       <span className="text-sm font-semibold text-gray-900">{r.name}</span>
+                      {r.verified && (
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded">Verified</span>
+                      )}
                     </div>
                     <time className="text-xs text-gray-500" dateTime={new Date(r.createdAt).toISOString()}>
                       {formatDate(r.createdAt)}
@@ -60,6 +79,16 @@ export default function ProductReviews({
                     <p className="text-sm text-gray-700 leading-relaxed mt-2 whitespace-pre-wrap">
                       {r.comment}
                     </p>
+                  )}
+                  {r.reply && (
+                    <div className="mt-3 ml-4 pl-4 border-l-2 border-maroon-deep/30 bg-maroon-deep/5 py-2 pr-3">
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-maroon-deep mb-1">
+                        Response from House of GnanRudh
+                      </div>
+                      <p className="text-sm text-gray-700 leading-relaxed whitespace-pre-wrap">
+                        {r.reply}
+                      </p>
+                    </div>
                   )}
                 </li>
               ))}
@@ -71,10 +100,16 @@ export default function ProductReviews({
       {open && (
         <WriteReviewModal
           productName={productName}
+          submitting={submitting}
           onClose={() => setOpen(false)}
-          onSubmit={(data) => {
-            add(data);
-            setOpen(false);
+          onSubmit={async (data) => {
+            const result = await submit(data);
+            if (result.ok) {
+              setOpen(false);
+              setPendingNotice(true);
+              return { ok: true };
+            }
+            return { ok: false, error: result.error };
           }}
         />
       )}
@@ -84,18 +119,20 @@ export default function ProductReviews({
 
 function WriteReviewModal({
   productName,
+  submitting,
   onClose,
   onSubmit,
 }: {
   productName: string;
+  submitting: boolean;
   onClose: () => void;
-  onSubmit: (data: Omit<Review, 'id' | 'productId' | 'createdAt'>) => void;
+  onSubmit: (data: { rating: number; comment: string }) => Promise<{ ok: boolean; error?: string }>;
 }) {
-  const [name, setName] = useState('');
   const [rating, setRating] = useState(0);
   const [hover, setHover] = useState(0);
   const [comment, setComment] = useState('');
   const [touched, setTouched] = useState(false);
+  const [serverError, setServerError] = useState<string | null>(null);
 
   // Close on Esc
   useEffect(() => {
@@ -113,19 +150,16 @@ function WriteReviewModal({
     return () => { document.body.style.overflow = prev; };
   }, []);
 
-  const nameError = touched && name.trim().length === 0;
   const ratingError = touched && rating === 0;
-  const canSubmit = name.trim().length > 0 && rating > 0;
+  const canSubmit = rating > 0 && !submitting;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setTouched(true);
     if (!canSubmit) return;
-    onSubmit({
-      name: name.trim(),
-      rating,
-      comment: comment.trim(),
-    });
+    setServerError(null);
+    const result = await onSubmit({ rating, comment: comment.trim() });
+    if (!result.ok) setServerError(result.error || 'Could not submit review.');
   };
 
   return (
@@ -183,25 +217,6 @@ function WriteReviewModal({
           </div>
 
           <div>
-            <label htmlFor="reviewer-name" className="block text-xs font-bold text-gray-900 uppercase tracking-wide mb-1.5">
-              Name <span className="text-maroon-deep">*</span>
-            </label>
-            <input
-              id="reviewer-name"
-              type="text"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              maxLength={60}
-              className={`w-full border px-3 py-2 text-sm focus:outline-none focus:border-gray-900 ${
-                nameError ? 'border-maroon-deep' : 'border-gray-300'
-              }`}
-            />
-            {nameError && (
-              <p className="text-xs text-maroon-deep mt-1">Please enter your name</p>
-            )}
-          </div>
-
-          <div>
             <label htmlFor="review-comment" className="block text-xs font-bold text-gray-900 uppercase tracking-wide mb-1.5">
               Your Review
             </label>
@@ -219,19 +234,31 @@ function WriteReviewModal({
             </div>
           </div>
 
+          {serverError && (
+            <p className="text-sm text-maroon-deep bg-maroon-deep/5 border border-maroon-deep/20 px-3 py-2">
+              {serverError}
+            </p>
+          )}
+
+          <p className="text-xs text-gray-500">
+            Your review will appear on the product page once our team has approved it.
+          </p>
+
           <div className="flex items-center gap-3 pt-2">
             <button
               type="button"
               onClick={onClose}
-              className="flex-1 border border-gray-300 text-gray-900 py-2.5 text-sm font-bold uppercase tracking-wide hover:bg-gray-100 transition-colors"
+              disabled={submitting}
+              className="flex-1 border border-gray-300 text-gray-900 py-2.5 text-sm font-bold uppercase tracking-wide hover:bg-gray-100 transition-colors disabled:opacity-60"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="flex-1 bg-gray-900 text-white py-2.5 text-sm font-bold uppercase tracking-wide hover:bg-maroon-deep transition-colors"
+              disabled={!canSubmit}
+              className="flex-1 bg-gray-900 text-white py-2.5 text-sm font-bold uppercase tracking-wide hover:bg-maroon-deep transition-colors disabled:bg-gray-400 disabled:cursor-not-allowed"
             >
-              Submit Review
+              {submitting ? 'Submitting…' : 'Submit Review'}
             </button>
           </div>
         </form>

@@ -16,7 +16,7 @@
 import { useEffect, useState } from 'react';
 import {
   productsApi, journalApi, reviewsApi, categoriesApi, priceRangesApi, occasionsApi, homeBannersApi, storeSettingsApi,
-  type ServerReview, type ServerCategory, type ServerPriceRange, type ServerOccasion, type ServerHomeBanner, type ServerStoreSettings,
+  type ServerPublicReview, type ServerCategory, type ServerPriceRange, type ServerOccasion, type ServerHomeBanner, type ServerStoreSettings,
 } from './api';
 import { mapProductToSaree, mapArticleToPost } from './transforms';
 import type { Saree } from './sarees';
@@ -66,8 +66,8 @@ export function useLiveSaree(id: string): { saree: Saree | null; loading: boolea
   return { saree, loading };
 }
 
-export function useLiveReviews(pid: string): { reviews: ServerReview[]; loading: boolean } {
-  const [reviews, setReviews] = useState<ServerReview[]>([]);
+export function useLiveReviews(pid: string): { reviews: ServerPublicReview[]; loading: boolean } {
+  const [reviews, setReviews] = useState<ServerPublicReview[]>([]);
   const [loading, setLoading] = useState(true);
   useEffect(() => {
     let alive = true;

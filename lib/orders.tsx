@@ -12,7 +12,18 @@ import {
 import { ordersApi, getToken, type CustomerOrder } from './api';
 import { useAuth } from './auth';
 
-export type OrderStatus = 'placed' | 'cancelled';
+// Richer than the old `placed | cancelled`: the server tracks the full
+// lifecycle (payment, label, in-transit, delivered, RTO, cancelled) and the
+// storefront needs to distinguish them to show the right badge, hide the
+// Cancel button after shipment, and expose Request-return on delivered orders.
+export type OrderStatus =
+  | 'payment_pending'
+  | 'placed'
+  | 'processing'
+  | 'shipped'
+  | 'delivered'
+  | 'cancelled'
+  | 'returned';
 export type PayMethod = 'upi' | 'card' | 'netbanking' | 'cod';
 export type ShipMethod = 'standard' | 'express';
 
@@ -259,6 +270,22 @@ export function useOrders() {
   return ctx;
 }
 
+// Collapse the server's status string (plus payment status) down to the
+// storefront's lifecycle union. The admin writes many status strings
+// ("Label generated", "In transit", "Returned to origin", …); the storefront
+// only needs the handful it shows on the account page.
+function mapOrderStatus(o: CustomerOrder): OrderStatus {
+  const raw = String(o.status || '').toLowerCase();
+  const pay = String(o.payment?.status || '').toLowerCase();
+  if (raw.includes('cancel')) return 'cancelled';
+  if (raw.includes('return') || raw.includes('rto')) return 'returned';
+  if (raw.includes('deliver') && !raw.includes('fail')) return 'delivered';
+  if (raw.includes('transit') || raw.includes('shipped') || raw.includes('out for delivery')) return 'shipped';
+  if (raw.includes('label') || raw.includes('packed') || raw.includes('pack')) return 'processing';
+  if (pay === 'paid') return 'placed';
+  return 'payment_pending';
+}
+
 // Map a server-persisted order into the storefront's display shape. Server
 // orders carry less local metadata (full product name, shipping method tier,
 // per-line image) so we fill the gaps from the items array; the account
@@ -273,11 +300,11 @@ function mapServerOrder(o: CustomerOrder): Order {
     image: '',
   }));
   const paid = String(o.payment?.status || '').toLowerCase() === 'paid';
-  const cancelled = String(o.status || '').toLowerCase().includes('cancel');
+  const status = mapOrderStatus(o);
   return {
     id: o._id,
     createdAt: Date.parse(o.placed) || Date.now(),
-    status: cancelled ? 'cancelled' : 'placed',
+    status,
     items,
     itemCount: items.reduce((s, it) => s + it.qty, 0),
     address: {

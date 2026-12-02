@@ -1,106 +1,111 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { reviewsApi } from './api';
+import { reviewsApi, ApiError, type ServerPublicReview } from './api';
+import { useAuth } from './auth';
 
 export type Review = {
-  id: number;
+  id: string;
   productId: string;
   name: string;
   rating: number; // 1..5
   comment: string;
   createdAt: number;
+  verified: boolean;
+  // Response from the house, authored by an admin via the Reviews page.
+  // Empty string when the team hasn't replied to this review yet.
+  reply: string;
 };
 
-const STORAGE_KEY = 'gnanrudh-reviews-v1';
+type SubmitInput = { rating: number; comment: string };
+type SubmitResult = { ok: boolean; error?: string; pending?: boolean };
 
-function readAll(): Review[] {
-  if (typeof window === 'undefined') return [];
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as Review[]) : [];
-  } catch {
-    return [];
-  }
-}
-
-function writeAll(reviews: Review[]) {
-  if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(reviews));
-  } catch {
-    /* quota / disabled */
-  }
-}
+const mapServerReview = (r: ServerPublicReview, productId: string): Review => ({
+  id: String(r._id),
+  productId,
+  name: r.name || 'Verified Buyer',
+  rating: Number(r.rating) || 0,
+  comment: r.text || '',
+  createdAt: Date.parse(r.at) || Date.now(),
+  verified: Boolean(r.verified),
+  reply: r.reply || '',
+});
 
 /**
- * useReviews — hydration-safe hook returning the reviews for a product, an
- * `add` function, and an aggregate (count + average). Reviews persist in
- * localStorage so they survive reloads; cross-tab edits are mirrored via the
- * native `storage` event.
+ * useReviews — hook for a PDP's customer-review block.
+ *
+ * - Published reviews are fetched from the backend (public endpoint).
+ * - Any signed-in customer can submit a review on any product — no
+ *   order or delivery check. Admin moderation gates publication, so
+ *   nothing lands on the PDP until it's approved.
+ * - `canReview` is true when the customer is signed in and hasn't
+ *   already reviewed this product. Guests see the button in a
+ *   "Sign in to write a review" state.
  */
 export function useReviews(productId: string) {
+  const { user, hydrated: authHydrated } = useAuth();
   const [reviews, setReviews] = useState<Review[]>([]);
   const [hydrated, setHydrated] = useState(false);
+  const [alreadyReviewed, setAlreadyReviewed] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
+  // Public published reviews for this product.
   useEffect(() => {
-    // Seed from localStorage first — paints instantly. Then overlay the
-    // server's published reviews for this product on top (customer-made
-    // reviews from the admin CRM). Server reviews win on id collision.
-    const local = readAll().filter((r) => r.productId === productId);
-    setReviews(local);
-    setHydrated(true);
+    let cancelled = false;
+    setHydrated(false);
     reviewsApi.list({ pid: productId, limit: 50 })
       .then((res) => {
-        const serverRows: Review[] = (res.items || []).map((r) => ({
-          id: Number(String(r._id).replace(/\D/g, '').slice(-9)) || Date.now(),
-          productId,
-          name: 'Verified Buyer',
-          rating: Number(r.rating) || 0,
-          comment: r.text || '',
-          createdAt: Date.parse(r.at) || Date.now(),
-        }));
-        setReviews((prev) => {
-          const byId = new Map<number, Review>();
-          for (const r of prev) byId.set(r.id, r);
-          for (const r of serverRows) byId.set(r.id, r);
-          return Array.from(byId.values()).sort((a, b) => b.createdAt - a.createdAt);
-        });
+        if (cancelled) return;
+        setReviews((res.items || []).map((r) => mapServerReview(r, productId)));
       })
-      .catch(() => { /* keep local state */ });
+      .catch(() => { if (!cancelled) setReviews([]); })
+      .finally(() => { if (!cancelled) setHydrated(true); });
+    return () => { cancelled = true; };
   }, [productId]);
 
+  // "Has this customer already reviewed this product?" — guests skip
+  // the call entirely; signed-in customers get a single lookup so the
+  // PDP can switch the button into an "Already reviewed" state without
+  // waiting for a failed submission.
   useEffect(() => {
-    const onStorage = (e: StorageEvent) => {
-      if (e.key !== STORAGE_KEY) return;
-      setReviews(readAll().filter((r) => r.productId === productId));
-    };
-    window.addEventListener('storage', onStorage);
-    return () => window.removeEventListener('storage', onStorage);
-  }, [productId]);
+    if (!authHydrated) return;
+    if (!user) { setAlreadyReviewed(false); return; }
+    let cancelled = false;
+    reviewsApi.mine({ pid: productId })
+      .then((res) => { if (!cancelled) setAlreadyReviewed((res.items || []).length > 0); })
+      .catch(() => { if (!cancelled) setAlreadyReviewed(false); });
+    return () => { cancelled = true; };
+  }, [productId, user, authHydrated]);
 
-  const add = useCallback(
-    (review: Omit<Review, 'id' | 'productId' | 'createdAt'>) => {
-      const all = readAll();
-      const next: Review = {
-        ...review,
-        id: Date.now() + Math.floor(Math.random() * 1000),
-        productId,
-        createdAt: Date.now(),
-      };
-      const updated = [next, ...all];
-      writeAll(updated);
-      setReviews(updated.filter((r) => r.productId === productId));
-    },
-    [productId],
-  );
+  const submit = useCallback(async (input: SubmitInput): Promise<SubmitResult> => {
+    if (!user) return { ok: false, error: 'Sign in to write a review.' };
+    if (alreadyReviewed) return { ok: false, error: 'You have already reviewed this product.' };
+    const rating = Math.round(Number(input.rating) || 0);
+    if (!(rating >= 1 && rating <= 5)) return { ok: false, error: 'Please pick a rating from 1 to 5.' };
+    setSubmitting(true);
+    try {
+      await reviewsApi.create({
+        pid: productId,
+        rating,
+        text: String(input.comment || '').trim(),
+      });
+      setAlreadyReviewed(true);
+      // The review is Pending until the admin approves — don't add it
+      // to the public list yet.
+      return { ok: true, pending: true };
+    } catch (err) {
+      const message = err instanceof ApiError ? err.message : 'Could not submit review. Please try again.';
+      return { ok: false, error: message };
+    } finally {
+      setSubmitting(false);
+    }
+  }, [productId, user, alreadyReviewed]);
 
   const count = reviews.length;
   const average = count
     ? Math.round((reviews.reduce((s, r) => s + r.rating, 0) / count) * 10) / 10
     : 0;
+  const canReview = Boolean(user) && !alreadyReviewed;
 
-  return { reviews, hydrated, add, count, average };
+  return { reviews, hydrated, count, average, canReview, alreadyReviewed, submit, submitting, signedIn: Boolean(user) };
 }

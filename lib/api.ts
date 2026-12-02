@@ -243,9 +243,43 @@ export const journalApi = {
   get: (id: string) => api<ServerArticle>(`/api/public/journal/${encodeURIComponent(id)}`, { auth: false }),
 };
 
+// Public PDP reviews feed. The backend only returns Published rows, so
+// the storefront never sees Pending / Rejected content.
+export type ServerPublicReview = {
+  _id: string;
+  pid: string;
+  rating: number;
+  text: string;
+  at: string;
+  verified: boolean;
+  reply?: string;
+  name?: string;
+};
+export type ServerMyReview = {
+  _id: string;
+  pid: string;
+  oid?: string;
+  rating: number;
+  text: string;
+  at: string;
+  status: 'Pending' | 'Published' | 'Rejected';
+  verified?: boolean;
+};
+
 export const reviewsApi = {
   list: (params: { pid?: string; limit?: number; skip?: number } = {}) =>
-    api<ServerListResponse<ServerReview>>(`/api/public/reviews?${qs(params)}`, { auth: false }),
+    api<ServerListResponse<ServerPublicReview>>(`/api/public/reviews?${qs(params)}`, { auth: false }),
+  // Verified-buyer-only submission. Requires the customer to be signed
+  // in AND to have the given order in a Delivered state with the product
+  // in its items. Server-side moderation (status defaults to 'Pending')
+  // means the review won't appear on the PDP until the admin approves it.
+  create: (payload: { pid: string; rating: number; text: string; oid?: string }) =>
+    api<ServerMyReview>(`/api/customer-auth/reviews`, { method: 'POST', body: JSON.stringify(payload) }),
+  // "Have I reviewed this already?" — used by the PDP to toggle the
+  // "Write a review" button into "You reviewed this" when the customer
+  // has already submitted.
+  mine: (params: { pid?: string } = {}) =>
+    api<{ items: ServerMyReview[]; total: number }>(`/api/customer-auth/reviews/mine?${qs(params)}`),
 };
 
 export const pagesApi = {
