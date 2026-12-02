@@ -213,7 +213,7 @@ export type ServerHomeBanner = {
   // the homepage strip (CraftStory.tsx). `about` is the About-page hero
   // (AboutFallback). The backend only accepts bridal + about on writes —
   // see ALLOWED_SLOTS in routes/homeBanners.js.
-  slot: 'explore' | 'bridal' | 'about';
+  slot: 'explore' | 'bridal' | 'about' | 'story';
   image?: string;
   eyebrow?: string;
   title?: string;
@@ -374,8 +374,42 @@ export type CustomerOrder = {
   payment: { method: string; status: string; rzp?: string | null };
   status: string;
   invoice: string | null;
-  ship?: { pin?: string; courier?: string | null; awb?: string | null; etd?: string };
+  ship?: {
+    pin?: string;
+    courier?: string | null;
+    awb?: string | null;
+    etd?: string;
+    name?: string;
+    phone?: string;
+    line1?: string;
+    line2?: string;
+    city?: string;
+    state?: string;
+    country?: string;
+  };
+  source?: string;
+  promised?: string | null;
   deliveredAt?: string | null;
+  shippedAt?: string | null;
+};
+
+// One row from the ShipEvent collection — admin + webhook + packing events
+// concatenated into a chronological timeline for a specific order. `type` is
+// human-readable (e.g. "Packed and handed to the courier", "Delivered",
+// "NDR action sent: reattempt"); the tracker renders it verbatim.
+export type OrderShipEvent = {
+  _id: string;
+  oid: string;
+  type: string;
+  at: string;
+  courier?: string | null;
+  awb?: string | null;
+  detail?: string | null;
+};
+
+export type OrderTracking = {
+  order: CustomerOrder;
+  events: OrderShipEvent[];
 };
 
 export type RefundEligibility = {
@@ -403,6 +437,8 @@ export type CustomerReturn = {
 export const ordersApi = {
   list: () => api<ServerListResponse<CustomerOrder>>(`/api/customer-auth/orders`),
   get: (id: string) => api<CustomerOrder>(`/api/customer-auth/orders/${encodeURIComponent(id)}`),
+  tracking: (id: string) =>
+    api<OrderTracking>(`/api/customer-auth/orders/${encodeURIComponent(id)}/tracking`),
   create: (payload: {
     items: Array<{ pid: string; vid?: string | null; qty: number }>;
     shipping?: number;

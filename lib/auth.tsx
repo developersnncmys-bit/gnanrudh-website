@@ -156,10 +156,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (getToken()) {
       customerAuthApi.logout().catch(() => { /* server will time-out tokens on its own */ });
     }
+    // Also drop the per-user caches that keyed off this email. If we leave
+    // them behind, the next time this account signs in on the same browser
+    // the Orders page briefly renders the stale list before the server
+    // response replaces it. Done BEFORE clearing `user` so we still know
+    // which email bucket to target.
+    if (typeof window !== 'undefined') {
+      const email = user?.email;
+      if (email) {
+        try { localStorage.removeItem(`gnanrudh-orders-v1:${email.toLowerCase()}`); } catch {}
+      }
+    }
     setUser(null);
     setToken(null);
     try { localStorage.removeItem(STORAGE_KEY); } catch {}
-  }, []);
+  }, [user]);
 
   const value = useMemo(
     () => ({ user, hydrated, signIn, signInWithPassword, signUp, signOut }),

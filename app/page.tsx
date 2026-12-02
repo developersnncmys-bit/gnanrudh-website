@@ -24,9 +24,9 @@ export default function HomePage() {
       <WeaveRail />
       <CraftStory />
       <Testimonials />
+      <Worldwide />
       <PressStrip />
       <InstagramFeed />
-      <Worldwide />
       <BrandSeoBlock />
     </>
   );

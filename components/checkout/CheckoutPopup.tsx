@@ -30,6 +30,17 @@ const EXPRESS_FEE = 500;
 const COD_FEE = 100;
 const GST_RATE = 0.05;
 
+// Shared money formatter. formatINR rounds to whole rupees, which hides
+// sub-rupee GST on tiny orders (e.g. ₹1 × 2 % = ₹0.02). This helper uses
+// 2-decimal precision when the value has non-zero paise and falls back to
+// the clean whole-rupee display otherwise. Call it anywhere the total
+// (which carries unrounded GST) is rendered to the shopper.
+function formatMoney(amount: number): string {
+  if (!Number.isFinite(amount)) return formatINR(0);
+  const hasPaise = Math.abs(amount - Math.round(amount)) > 0.005;
+  return hasPaise ? `₹${amount.toFixed(2)}` : formatINR(Math.round(amount));
+}
+
 export default function CheckoutPopup() {
   const router = useRouter();
   const { open, openCheckout, closeCheckout } = useCheckoutModal();
@@ -186,19 +197,35 @@ export default function CheckoutPopup() {
   }, 0);
   const feesGst = (shippingFee + codFee) * GST_RATE;
   const tax = Math.round(itemsGst + feesGst);
-  const total = Math.max(cartSubtotal - discount, 0) + shippingFee + codFee + tax;
+  // Use the unrounded tax here so sub-rupee GST (e.g. ₹1 × 2 % = ₹0.02)
+  // still shows up in the summary total. `tax` is rounded to whole
+  // rupees for the GST row display; adding that back would hide the
+  // paise and make the total appear not to include GST at all.
+  const total = Math.max(cartSubtotal - discount, 0) + shippingFee + codFee + (itemsGst + feesGst);
   const mrpTotal = cartSubtotal;
-  // Label collapses to "GST (N%)" when every item in the basket uses the
-  // same rate; otherwise it's plain "GST" with the itemised breakdown
-  // living on the tax invoice.
-  const gstRateSet = new Set(
-    items.map(({ saree }) =>
-      typeof saree.gst === 'number' && Number.isFinite(saree.gst)
-        ? saree.gst
-        : GST_RATE * 100,
-    ),
-  );
-  const gstLabel = gstRateSet.size === 1 ? `GST (${[...gstRateSet][0]}%)` : 'GST';
+  // Just "GST" — the exact rate (which varies by HSN for a mixed basket)
+  // is printed on the tax invoice, so showing it in the checkout summary
+  // only adds noise.
+  const gstLabel = 'GST';
+  // Does GST apply at all? Separate from "did the rounded tax come out
+  // > 0", which would mislabel low-price baskets (e.g. ₹1 × 2% = ₹0.02
+  // → ₹0) as excluding-GST even when the admin configured a rate. True
+  // when any line's resolved rate is > 0.
+  const gstApplies = items.some(({ saree }) => {
+    const r = typeof saree.gst === 'number' && Number.isFinite(saree.gst) ? saree.gst : GST_RATE * 100;
+    return r > 0;
+  });
+  // Precise display for sub-rupee tax so a ₹1 × 2 % basket (tax ≈ ₹0.02)
+  // doesn't render the tax row as "₹0" and look like a bug. Above a
+  // rupee we fall back to the standard formatINR rounding.
+  const rawTax = itemsGst + feesGst;
+  const taxDisplay = rawTax > 0 && rawTax < 1
+    ? `₹${rawTax.toFixed(2)}`
+    : formatINR(tax);
+  // Sub-rupee-precise total — see formatMoney above. Used everywhere the
+  // "pay" amount is shown so the header mini-cart, payment-method cards,
+  // sticky footer and summary row all agree.
+  const totalDisplay = formatMoney(total);
 
   const applyCoupon = async (rawCode: string) => {
     const code = rawCode.trim().toUpperCase();
@@ -617,9 +644,11 @@ export default function CheckoutPopup() {
                   value={shippingFee === 0 ? 'Free' : formatINR(shippingFee)}
                 />
                 {codFee > 0 && <SummaryRow label="COD handling" value={formatINR(codFee)} />}
-                <SummaryRow label={gstLabel} value={formatINR(tax)} muted />
+                {gstApplies ? (
+                  <SummaryRow label={gstLabel} value={taxDisplay} muted />
+                ) : null}
                 <div className="h-px bg-ink/10 my-2" />
-                <SummaryRow label="To pay" value={formatINR(total)} strong />
+                <SummaryRow label={gstApplies ? 'To pay (including GST)' : 'To pay (excluding GST)'} value={totalDisplay} strong />
               </div>
             )}
 
@@ -743,23 +772,6 @@ export default function CheckoutPopup() {
                         Free
                       </span>
                     )}
-                  </div>
-                  {/* Inline express upsell */}
-                  <div className="border-t border-ink/10 px-4 py-2 flex items-center justify-between">
-                    <label className="flex items-center gap-2 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={shipMethod === 'express'}
-                        onChange={(e) => setShipMethod(e.target.checked ? 'express' : 'standard')}
-                        className="accent-ink"
-                      />
-                      <span className="text-xs text-ink/75">
-                        Upgrade to <span className="font-semibold text-ink">Express delivery</span> (2–3 days)
-                      </span>
-                    </label>
-                    <span className="text-[11px] font-semibold text-ink/65 tabular-nums">
-                      +{formatINR(EXPRESS_FEE)}
-                    </span>
                   </div>
                 </div>
               ) : (
@@ -901,7 +913,7 @@ export default function CheckoutPopup() {
                 icon="upi"
                 title="UPI"
                 sub="GPay, PhonePe, Paytm, BHIM"
-                amount={formatINR(total)}
+                amount={formatMoney(total)}
               />
               <PaymentRow
                 checked={payMethod === 'card'}
@@ -909,7 +921,7 @@ export default function CheckoutPopup() {
                 icon="card"
                 title="Credit / Debit card"
                 sub="Visa, Mastercard, RuPay, Amex"
-                amount={formatINR(total)}
+                amount={formatMoney(total)}
               />
               <PaymentRow
                 checked={payMethod === 'netbanking'}
@@ -917,7 +929,7 @@ export default function CheckoutPopup() {
                 icon="bank"
                 title="Net banking"
                 sub="All major Indian banks"
-                amount={formatINR(total)}
+                amount={formatMoney(total)}
               />
               <PaymentRow
                 checked={payMethod === 'cod'}
@@ -925,7 +937,7 @@ export default function CheckoutPopup() {
                 icon="cod"
                 title="Cash on delivery"
                 sub={`+ ${formatINR(COD_FEE)} handling fee`}
-                amount={formatINR(total)}
+                amount={formatMoney(total)}
               />
             </div>
           </div>
@@ -937,7 +949,7 @@ export default function CheckoutPopup() {
                 <div className="text-[10px] font-bold tracking-wider text-ink/55">TO PAY</div>
                 <div className="flex items-baseline gap-2">
                   <span className="text-lg font-bold text-ink tabular-nums leading-tight">
-                    {formatINR(total)}
+                    {formatMoney(total)}
                   </span>
                 </div>
               </div>
@@ -1085,7 +1097,7 @@ function Header({
               <span className="text-xs text-ink/45 line-through tabular-nums">{formatINR(mrp)}</span>
             )}
             <span className="text-lg font-bold text-ink tabular-nums">
-              {formatINR(total)}
+              {formatMoney(total)}
             </span>
           </div>
         )}

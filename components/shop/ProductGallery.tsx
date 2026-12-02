@@ -92,8 +92,11 @@ export default function ProductGallery({
   return (
     <div className="flex gap-3 lg:gap-4 lg:ml-[100px]">
       {/* Vertical thumbnails — desktop. Video (if present) sits last with
-          a centred play-icon overlay to signal it's a clip, not a photo. */}
-      <div className="hidden md:flex flex-col gap-2 w-20 shrink-0">
+          a centred play-icon overlay to signal it's a clip, not a photo.
+          Caps the rail at 5 thumbs tall (5 × 100px thumb + 4 × 8px gap =
+          532px) so a product with many photos scrolls inside the rail
+          instead of stretching the whole PDP. */}
+      <div className="hidden md:flex flex-col gap-2 w-20 shrink-0 max-h-[532px] overflow-y-auto pr-1">
         {slides.map((src, i) => {
           const isVideo = src === VIDEO_SENTINEL;
           const label = isVideo ? 'Play drape video' : `View image ${i + 1}`;

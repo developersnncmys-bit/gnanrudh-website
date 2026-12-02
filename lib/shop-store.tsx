@@ -571,7 +571,30 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     [cartItems],
   );
 
-  const wishlistCount = state.wishlist.length;
+  // Prune wishlist entries whose product is no longer in the catalogue so
+  // the stale ids stop living in localStorage forever. Mirrors the cart
+  // prune above — guarded on a non-empty catalogue so a failed /products
+  // fetch doesn't wipe the real wishlist. When something is dropped, the
+  // cleaned list is also pushed to the server so the next device the
+  // customer signs in on doesn't re-hydrate the ghost.
+  useEffect(() => {
+    if (!hydrated || sareeById.size === 0) return;
+    setState((s) => {
+      const filtered = s.wishlist.filter((id) => sareeById.has(id));
+      if (filtered.length === s.wishlist.length) return s;
+      pushWishlistToServer(filtered);
+      return { ...s, wishlist: filtered };
+    });
+  }, [hydrated, sareeById, pushWishlistToServer]);
+
+  // Only count wishlist entries whose product still resolves — otherwise
+  // the heart-icon badge in the nav shows "1" while the wishlist page
+  // reads "Your wishlist is empty" because stale ids are dropped from the
+  // display but kept in the raw state length.
+  const wishlistCount = useMemo(() => {
+    if (sareeById.size === 0) return state.wishlist.length;
+    return state.wishlist.filter((id) => sareeById.has(id)).length;
+  }, [state.wishlist, sareeById]);
 
   const value = useMemo<ShopContextValue>(
     () => ({

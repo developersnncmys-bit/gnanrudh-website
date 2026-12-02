@@ -176,7 +176,7 @@ function OrderCard({ order, onCancel }: { order: Order; onCancel: () => void }) 
             ) : (
               <>
                 <Link
-                  href={`/order/thank-you?id=${order.id}&email=${encodeURIComponent(order.address.email)}&phone=${encodeURIComponent(order.address.phone)}&ship=${order.shipMethod}`}
+                  href={`/order/track/${encodeURIComponent(order.id)}`}
                   className="border border-ink/25 text-ink px-4 py-2 text-[11px] font-bold tracking-wider uppercase hover:bg-maroon-deep hover:text-ivory transition-colors"
                 >
                   Track order

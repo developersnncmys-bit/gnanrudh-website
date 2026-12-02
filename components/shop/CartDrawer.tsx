@@ -91,19 +91,40 @@ export default function CartDrawer() {
     return sum + saree.price * qty * rate;
   }, 0);
   const gst = Math.round(rawGst);
-  const estimatedTotal = cartSubtotal + gst;
-  // Chip label for the UI. When every line in the cart uses the same
-  // rate we can show "GST (2%)" exactly; otherwise show the aggregate
-  // "GST" without a specific rate (basket has mixed HSNs — the itemized
-  // breakdown lives on the invoice).
-  const rateSet = new Set(
-    items.map(({ saree }) =>
-      typeof saree.gst === 'number' && Number.isFinite(saree.gst)
-        ? saree.gst
-        : DEFAULT_GST_RATE * 100,
-    ),
-  );
-  const gstLabel = rateSet.size === 1 ? `GST (${[...rateSet][0]}%)` : 'GST';
+  // Keep the unrounded tax in the total so a sub-rupee GST (e.g. ₹1 × 2 %
+  // = ₹0.02) still affects what the shopper sees. Using the rounded `gst`
+  // dropped the paise and made the row read "₹0.02 GST → total ₹1" which
+  // looked like the tax wasn't included at all.
+  const estimatedTotal = cartSubtotal + rawGst;
+  // "Does GST apply at all?" is a different question from "did the rounded
+  // GST amount come out > 0". A ₹1 saree at 2% GST has a real GST rate but
+  // its tax (₹0.02) rounds to ₹0 — we must still tell the shopper the
+  // price is inclusive of GST, otherwise the "excluding GST" label is a
+  // lie. True when any item carries a non-zero rate, or the default rate
+  // applies to an item without an admin-set override.
+  const gstApplies = items.some(({ saree }) => {
+    const r = typeof saree.gst === 'number' && Number.isFinite(saree.gst) ? saree.gst : DEFAULT_GST_RATE * 100;
+    return r > 0;
+  });
+  // Shopper-facing value for the GST row. formatINR rounds to whole
+  // rupees, so a ₹1 saree at 2 % (₹0.02) would render as "₹0" and look
+  // broken. When the computed tax is under one rupee we show it with two
+  // decimals so the shopper actually sees the paise behind the label.
+  const gstDisplay = rawGst > 0 && rawGst < 1
+    ? `₹${rawGst.toFixed(2)}`
+    : formatINR(gst);
+  // Same sub-rupee precision for the Estimated total — if the paise are
+  // the entire tax, rounding the total away hides the fact that GST was
+  // added. We fall back to formatINR as soon as the value is a clean
+  // whole rupee or large enough that the paise don't matter.
+  const totalHasPaise = Math.abs(estimatedTotal - Math.round(estimatedTotal)) > 0.005;
+  const estimatedTotalDisplay = totalHasPaise
+    ? `₹${estimatedTotal.toFixed(2)}`
+    : formatINR(Math.round(estimatedTotal));
+  // Chip label for the UI. Just "GST" — the exact rate is shown on the
+  // invoice (and varies by HSN for a mixed basket), so cluttering the
+  // cart row with it adds noise without helping the shopper.
+  const gstLabel = 'GST';
 
   // Don't close the drawer when launching checkout — Kalki keeps the cart
   // visible on the right while the centered popup opens beside it.
@@ -291,12 +312,19 @@ export default function CartDrawer() {
                       value={shippingFree ? 'Free' : 'At checkout'}
                       valueClass={shippingFree ? 'text-emerald-600 font-bold' : ''}
                     />
-                    <SummaryRow label={gstLabel} value={formatINR(gst)} />
+                    {gstApplies ? (
+                      <SummaryRow label={gstLabel} value={gstDisplay} />
+                    ) : null}
                   </div>
                   <div className="px-5 py-3.5 bg-[#faf1ea] flex items-baseline justify-between">
-                    <span className="text-[0.95rem] font-bold text-ink">Estimated total</span>
+                    <span className="text-[0.95rem] font-bold text-ink">
+                      Estimated total
+                      <span className="ml-1.5 text-[0.72rem] font-medium text-ink/55">
+                        ({gstApplies ? 'including GST' : 'excluding GST'})
+                      </span>
+                    </span>
                     <span className="text-[0.95rem] font-bold text-ink tabular-nums">
-                      {formatINR(estimatedTotal)}
+                      {estimatedTotalDisplay}
                     </span>
                   </div>
                 </div>
@@ -329,9 +357,14 @@ export default function CartDrawer() {
             )}
             <div className="px-5 py-4">
               <div className="flex items-baseline justify-between mb-3">
-                <span className="text-sm font-bold text-ink">Estimated total</span>
+                <span className="text-sm font-bold text-ink">
+                  Estimated total
+                  <span className="ml-1.5 text-[0.7rem] font-medium text-ink/55">
+                    ({gstApplies ? 'including GST' : 'excluding GST'})
+                  </span>
+                </span>
                 <span className="text-lg font-bold text-ink tabular-nums">
-                  {formatINR(estimatedTotal)}
+                  {estimatedTotalDisplay}
                 </span>
               </div>
               <button

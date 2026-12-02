@@ -138,8 +138,17 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
     if (owner && getToken()) {
       ordersApi.list()
         .then((res) => {
+          // Server is the authoritative source for signed-in customers.
+          // Previously we merged local + server, but that kept stale local
+          // entries forever (orders that never synced, cached rows from a
+          // prior session, etc.) which could leak unrelated orders into
+          // the account page. Replacing with the server result means the
+          // account view is exactly what the backend filtered by cid.
+          // Local-only orders (optimistic placeOrder before the server
+          // echoes back) are briefly hidden until the next fetch — a
+          // worthwhile trade for a clean per-customer list.
           const serverOrders = (res.items || []).map(mapServerOrder);
-          setState((prev) => ({ orders: mergeServerOrders(prev.orders, serverOrders) }));
+          setState({ orders: serverOrders });
         })
         .catch(() => { /* leave local orders untouched if the API is down */ });
     }
