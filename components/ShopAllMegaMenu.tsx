@@ -21,18 +21,18 @@ export type Group = { id: string; label: string; tiles: Tile[] };
 export const GROUPS: Group[] = [
   {
     id: 'weaves',
+    // F09 (NNC/DEV/HGR/081226): hardcoded weave tiles used to live here
+    // and were the surface SEO flagged as "menu links to weaves with no
+    // products" (Kanjivaram, Mysore Silk, Mangalagiri, Pochampally,
+    // Gadwal, Patola, Fancy Sarees, Mixed Pattu — none shipping). The
+    // Shop-by-Weave tiles are populated at runtime by buildShopAllGroups
+    // from the live /api/public/categories response, filtered to visible
+    // categories that currently hold at least one product. Empty tile
+    // list here means a stale cold-render shows "Shop by Weave" with no
+    // tiles rather than eight dead links — the live fetch fills in on
+    // mount.
     label: 'Shop by Weave',
-    tiles: [
-      { label: 'Kanjeevaram', href: '/shop?weave=Kanjivaram', image: '/Byweaves/kanjeevaram.webp' },
-      { label: 'Banarasi', href: '/shop?weave=Banarasi', image: '/Byweaves/banarasi.webp' },
-      { label: 'Mysore Silk', href: '/shop?weave=Mysore+Silk', image: '/Byweaves/Mysore silk.webp' },
-      { label: 'Mangalagiri', href: '/shop?weave=Mangalagiri', image: '/Byweaves/mangalagiri.webp' },
-      { label: 'Pochampally', href: '/shop?weave=Pochampally', image: '/Byweaves/Pochampally.webp' },
-      { label: 'Gadwal', href: '/shop?weave=Gadwal', image: '/Byweaves/Gadwal.webp' },
-      { label: 'Patola', href: '/shop?weave=Patola', image: '/Byweaves/Patola.webp' },
-      { label: 'Fancy Sarees', href: '/shop?weave=Fancy+Sarees', image: '/Byweaves/fancy-saree.webp' },
-      { label: 'Mixed Pattu', href: '/shop?weave=Mixed+Pattu+Sarees', image: '/Byweaves/Mixed-pattu.webp' },
-    ],
+    tiles: [],
   },
   {
     id: 'occasions',
@@ -82,6 +82,11 @@ export function buildShopAllGroups(
   categories: ServerCategory[],
   priceRanges: ServerPriceRange[] = [],
   occasions: ServerOccasion[] = [],
+  // F09: ids of categories that currently hold at least one live
+  // product. Pass an empty Set while sarees are still loading to
+  // bypass the filter — the menu then fills in as soon as the sarees
+  // response lands, instead of flashing empty.
+  activeCategoryIds: Set<string> = new Set(),
 ): Group[] {
   const fallbackPriceImages = GROUPS.find((g) => g.id === 'price')!.tiles.map((t) => t.image);
   // Occasions: no fallback image. Admin-uploaded `o.image` only — tiles
@@ -117,12 +122,16 @@ export function buildShopAllGroups(
     .filter((g) => g.id !== 'occasions' || occasionTiles.length > 0)
     .map((g) => {
       if (g.id === 'weaves' && categories.length) {
-        // Cap the mega-menu to the first 5 admin categories so the panel
-        // doesn't balloon when more are added. The Shop page still lists
-        // the full set in its filter rail; this is just the entry surface.
+        // F09: visible + product-count filter before the 5-tile cap so
+        // hidden categories or empty shelves never consume a slot.
+        // `activeCategoryIds.size === 0` bypasses the product-count
+        // half (sarees still loading) so the menu doesn't flash empty.
+        const eligible = categories
+          .filter((c) => c.visible !== false)
+          .filter((c) => activeCategoryIds.size === 0 || activeCategoryIds.has(c._id));
         return {
           ...g,
-          tiles: categories.slice(0, 5).map((c) => ({
+          tiles: eligible.slice(0, 5).map((c) => ({
             label: c.name,
             href: `/shop?cat=${encodeURIComponent(c._id)}`,
             image: c.image || undefined,

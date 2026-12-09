@@ -3,8 +3,9 @@ import { Suspense } from 'react';
 import OrderTrackerView from '@/components/order/OrderTrackerView';
 
 export const metadata: Metadata = {
-  title: 'Track order · House Of GnanRudh',
+  title: 'Track Order',
   description: 'Live status for your order — placed, paid, shipped, delivered.',
+  robots: { index: false, follow: true },
 };
 
 export default async function TrackOrderPage({ params }: { params: Promise<{ id: string }> }) {

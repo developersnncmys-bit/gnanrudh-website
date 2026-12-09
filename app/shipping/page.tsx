@@ -10,9 +10,10 @@ import { fetchCmsPage } from '@/lib/cms';
 import { parseCmsBody, isStubBody } from '@/lib/cms-markdown';
 
 export const metadata: Metadata = {
-  title: 'Shipping Policy · House Of GnanRudh',
+  title: 'Shipping Policy',
   description:
-    'House Of GnanRudh shipping policy — order processing, domestic and international delivery timelines, tracking, customs, and contact information for hand-woven sarees.',
+    'House of GnanRudh shipping policy: order processing, domestic and international delivery timelines, tracking, customs, and contact information for hand-woven sarees.',
+  alternates: { canonical: '/shipping' },
 };
 
 // Estimated delivery times within India.

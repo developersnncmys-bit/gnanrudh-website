@@ -5,9 +5,10 @@ import { PiStorefront, PiPhone, PiClock, PiMapPin } from 'react-icons/pi';
 import { LuArrowUpRight } from 'react-icons/lu';
 
 export const metadata: Metadata = {
-  title: 'Our Stores · House Of GnanRudh',
+  title: 'Saree Shop in Nellore, Magunta Layout',
   description:
-    'Visit House Of GnanRudh — our flagship in Nellore and partner outlets across South India. Addresses, hours, direct phone lines, and directions.',
+    'Visit House of GnanRudh, Sreeman Enclave, Magunta Layout, Nellore. Silk and handloom sarees, bridal suite and private viewings. Open daily.',
+  alternates: { canonical: '/stores' },
 };
 
 // Store roster. Keep metadata flat so the per-card renderer stays simple.
@@ -39,14 +40,18 @@ type Store = {
 const FALLBACK_STORE: Store = {
   id: 'nellore',
   city: 'Nellore',
-  name: 'House Of GnanRudh — Nellore',
+  name: 'House of GnanRudh — Nellore',
   tagline: 'Our flagship atelier',
   image: '/homebanner/store.png',
-  address: 'Shop No. 12, Trunk Road, Nellore, Andhra Pradesh 524001',
-  phone: '+91 98765 43210',
+  // F04 (NNC/DEV/HGR/081226): real address from the Google Business
+  // Profile. Replaces the "Shop No. 12 · Trunk Road · 524001"
+  // placeholder the SEO crawl picked up when the public
+  // /settings/store call hadn't resolved.
+  address: '1st Floor, Sreeman Enclave, Opp Varamahalakshmi, Above Coffee Day, Magunta Layout, Nellore, Andhra Pradesh 524003',
+  phone: '+91 81063 91919',
   hours: 'Mon – Sat · 10:00 AM – 9:00 PM  ·  Sun · 11:00 AM – 8:00 PM',
   tier: 'Flagship · Bridal Suite · Heirloom Collection',
-  mapsQuery: 'Shop+No+12+Trunk+Road+Nellore+Andhra+Pradesh+524001',
+  mapsQuery: 'Sreeman+Enclave+Magunta+Layout+Nellore+524003',
   // Pinned to the real HOUSE OF GNANRUDH Google Maps listing (FTID
   // 0x3a4c9376e8c56845:0xa3c4a043fe7049a7, CID 11800733137509566887)
   // so the embedded map lands on the business pin itself instead of

@@ -3,9 +3,10 @@ import { Suspense } from 'react';
 import OrderCancelledView from '@/components/order/OrderCancelledView';
 
 export const metadata: Metadata = {
-  title: 'Order cancelled · House Of GnanRudh',
+  title: 'Order Cancelled',
   description:
     'Your order has been cancelled. Any payment will be refunded to the original payment method within 5–7 working days.',
+  robots: { index: false, follow: true },
 };
 
 export default function OrderCancelledPage() {

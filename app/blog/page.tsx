@@ -14,9 +14,10 @@ import { mapArticleToPost } from '@/lib/transforms';
 import { navHref } from '@/lib/soft-launch';
 
 export const metadata: Metadata = {
-  title: 'The Journal · House Of GnanRudh',
+  title: 'The Journal, Saree Guides and Edits',
   description:
-    'Long-reads on handloom weaves, bridal wardrobes, draping guides and care — from the house that curates them.',
+    'Guides to handloom weaves, bridal wardrobes, draping and saree care from House of GnanRudh.',
+  alternates: { canonical: '/blog' },
 };
 
 const GOLD_GRADIENT =

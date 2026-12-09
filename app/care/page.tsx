@@ -6,9 +6,10 @@ import {
 } from '@/components/policy/PolicyChrome';
 
 export const metadata: Metadata = {
-  title: 'Saree Care Guide · House Of GnanRudh',
+  title: 'How to Care for Silk Sarees, Care Guide',
   description:
-    'How to wash, dry, iron and store your House Of GnanRudh saree — silk, cotton, linen, organza, Banarasi, Kanjivaram, zari and embroidery care instructions.',
+    'How to wash, dry, iron and store silk, cotton, Banarasi and zari sarees so they last for generations.',
+  alternates: { canonical: '/care' },
 };
 
 export default function CarePage() {

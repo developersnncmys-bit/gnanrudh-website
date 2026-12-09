@@ -4,9 +4,10 @@ import { fetchCmsPage } from '@/lib/cms';
 import { parseCmsBody, isStubBody } from '@/lib/cms-markdown';
 
 export const metadata: Metadata = {
-  title: 'GST Policy · House Of GnanRudh',
+  title: 'GST Policy',
   description:
-    'House Of GnanRudh GST policy — tax invoices, credit notes, GSTIN usage on B2B orders and how we report taxable sales.',
+    'House of GnanRudh GST policy: tax invoices, credit notes, GSTIN usage on B2B orders and how we report taxable sales.',
+  alternates: { canonical: '/gst-policy' },
 };
 
 // Admin CMS page name — matches the label in the admin seed / Storefront
@@ -30,8 +31,8 @@ const FALLBACK_SECTIONS: LegalSection[] = [
       <p>
         A GST-compliant tax invoice is generated for every paid order and
         sent to the registered email address at the time of dispatch. The
-        invoice shows the HSN code, taxable value and the CGST / SGST /
-        IGST components as applicable.
+        invoice shows the HSN code, taxable value and the total GST
+        charged on each line.
       </p>
     ),
   },

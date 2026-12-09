@@ -4,9 +4,10 @@ import { fetchCmsPage } from '@/lib/cms';
 import { parseCmsBody, isStubBody } from '@/lib/cms-markdown';
 
 export const metadata: Metadata = {
-  title: 'Privacy Policy · House Of GnanRudh',
+  title: 'Privacy Policy',
   description:
-    'How House Of GnanRudh collects, uses, stores and protects the personal information of customers shopping for heirloom sarees.',
+    'How House of GnanRudh collects, uses, stores and protects the personal information of customers shopping for heirloom sarees.',
+  alternates: { canonical: '/privacy' },
 };
 
 // CMS page name under /api/public/pages/<name> — admin seed uses this label.

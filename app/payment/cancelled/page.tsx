@@ -3,9 +3,10 @@ import { Suspense } from 'react';
 import PaymentCancelledView from '@/components/payment/PaymentCancelledView';
 
 export const metadata: Metadata = {
-  title: 'Payment cancelled · House Of GnanRudh',
+  title: 'Payment Cancelled',
   description:
     'Your payment was not completed. Your bag is still saved — retry with a different method or contact us for help.',
+  robots: { index: false, follow: true },
 };
 
 export default function PaymentCancelledPage() {

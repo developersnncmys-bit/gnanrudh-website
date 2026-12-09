@@ -20,10 +20,17 @@ import { useLiveCategories, useLiveOccasions, useLiveStoreSettings } from '@/lib
 // footer picks each field independently, so a store with only a phone set
 // still renders the admin's phone but keeps the sample address below until
 // that's set too. `hours` isn't admin-managed yet — kept hardcoded.
+// F04 (NNC/DEV/HGR/081226): fallback values match the Google Business
+// Profile + the admin's Settings → Store. Used only when the live
+// `/api/public/settings/store` call hasn't resolved on first paint —
+// the moment the response lands, store.* overrides each field. Keeping
+// the fallback real means the SEO crawl (and the first-paint HTML)
+// never shows the legacy "Shop No. 12 · Trunk Road · 98765 43210"
+// placeholders that drifted into the index.
 const BOUTIQUE_FALLBACK = {
-  address: 'Shop No. 12, Trunk Road\nNellore, Andhra Pradesh 524001',
-  phoneLabel: '+91 98765 43210',
-  email: 'hello@houseofgnanrudh.com',
+  address: '1st Floor, Sreeman Enclave, Opp Varamahalakshmi, Above Coffee Day, Magunta Layout\nNellore, Andhra Pradesh 524003',
+  phoneLabel: '+91 81063 91919',
+  email: 'care@houseofgnanrudh.com',
 };
 
 const HOURS = [
@@ -35,6 +42,13 @@ const HOURS = [
 // 43210" / "+91-98765-43210" / "+91 (98765) 43210" and we still produce a
 // dialable tel: URI.
 const telHref = (phone: string) => `tel:${phone.replace(/[^+\d]/g, '')}`;
+// WhatsApp's wa.me format expects digits only, no +. We also drop any
+// leading 0 after the country code since a single admin keystroke of
+// "0" before the number would otherwise produce a non-dialable link.
+const waHref = (phone: string) => {
+  const digits = phone.replace(/\D/g, '').replace(/^0+/, '');
+  return `https://wa.me/${digits}`;
+};
 const mapsHref = (address: string) =>
   `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address.replace(/\n/g, ', '))}`;
 
@@ -66,15 +80,17 @@ function FooterLink({
   );
 }
 
-// Social icons — kept visible as brand decoration; href has been
-// removed so each one renders as a static glyph (no navigation).
-const socials: { label: string; icon: React.ReactNode }[] = [
-  { label: 'Instagram', icon: <FaInstagram /> },
-  { label: 'Facebook', icon: <FaFacebookF /> },
-  { label: 'Pinterest', icon: <FaPinterestP /> },
-  { label: 'YouTube', icon: <FaYoutube /> },
+// Social icons. Each entry with an `href` renders as an external anchor
+// that opens in a new tab; entries without an href stay decorative. The
+// hrefs point at the live House of GnanRudh brand accounts — update
+// here when the handles change.
+const socials: { label: string; icon: React.ReactNode; href?: string }[] = [
+  { label: 'Instagram', icon: <FaInstagram />, href: 'https://www.instagram.com/houseofgnanrudh' },
+  { label: 'Facebook', icon: <FaFacebookF />, href: 'https://www.facebook.com/profile.php?id=61597094921169' },
+  { label: 'Pinterest', icon: <FaPinterestP />, href: 'https://pin.it/6wZQ2u8bE' },
+  { label: 'YouTube', icon: <FaYoutube />, href: 'https://youtube.com/@houseofgnanrudh' },
   { label: 'WhatsApp', icon: <FaWhatsapp /> },
-  { label: 'X', icon: <FaXTwitter /> },
+  { label: 'X', icon: <FaXTwitter />, href: 'https://x.com/HouseOfGnanrudh' },
 ];
 
 const linkCls =
@@ -105,6 +121,16 @@ export default function Footer() {
   const addressLine2 = restAddr.join(', ');
   const phoneLabel = store.phone || BOUTIQUE_FALLBACK.phoneLabel;
   const email = store.email || BOUTIQUE_FALLBACK.email;
+  // WhatsApp sits in the `socials` list without a baked-in href so we
+  // can fill it from the live store phone here — this way the admin's
+  // Settings → Store phone is the single source of truth for both the
+  // "Call us" row above and the WhatsApp icon below. A missing / all
+  // non-digit phone drops back to decorative (no href).
+  const resolvedSocials = socials.map((s) => {
+    if (s.label !== 'WhatsApp' || s.href) return s;
+    const digits = phoneLabel.replace(/\D/g, '').replace(/^0+/, '');
+    return digits ? { ...s, href: waHref(phoneLabel) } : s;
+  });
   // Non-saree categories go under "Collections" (Cotton & Handloom,
   // Designer & Party Wear, etc.). sareeCategories handles the Weaves column
   // on its own so we don't double-list.
@@ -394,21 +420,37 @@ export default function Footer() {
             </ul>
           </div>
 
-          {/* Socials column — icons only, no links. Wraps to a 4x2
-              grid at the narrower footer width so six brands stay in
-              their column instead of stretching across. */}
+          {/* Socials column — each entry in `socials` with an href
+              renders as an external anchor (opens in a new tab); those
+              without an href stay decorative. Wraps to a 4x2 grid at
+              the narrower footer width so six brands stay in their
+              column instead of stretching across. */}
           <div className="col-span-2 md:col-span-2 lg:col-span-1">
             <ColumnTitle>Follow Us</ColumnTitle>
             <div className="flex flex-wrap items-center gap-x-5 gap-y-4 max-w-[10rem] text-[1.35rem] text-ivory/80">
-              {socials.map((s) => (
-                <span
-                  key={s.label}
-                  aria-label={s.label}
-                  className="inline-flex items-center justify-center cursor-default"
-                >
-                  {s.icon}
-                </span>
-              ))}
+              {resolvedSocials.map((s) =>
+                s.href ? (
+                  <a
+                    key={s.label}
+                    href={s.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={s.label}
+                    title={s.label}
+                    className="inline-flex items-center justify-center hover:text-ivory transition-colors"
+                  >
+                    {s.icon}
+                  </a>
+                ) : (
+                  <span
+                    key={s.label}
+                    aria-label={s.label}
+                    className="inline-flex items-center justify-center cursor-default"
+                  >
+                    {s.icon}
+                  </span>
+                ),
+              )}
             </div>
           </div>
         </div>

@@ -4,9 +4,10 @@ import { fetchCmsPage } from '@/lib/cms';
 import { parseCmsBody, isStubBody } from '@/lib/cms-markdown';
 
 export const metadata: Metadata = {
-  title: 'Terms & Conditions · House Of GnanRudh',
+  title: 'Terms and Conditions',
   description:
-    'Terms & Conditions for House Of GnanRudh — orders, pricing, shipping, returns, mandatory unboxing video, intellectual property and dispute resolution.',
+    'Terms and Conditions for House of GnanRudh: orders, pricing, shipping, returns, mandatory unboxing video, intellectual property and dispute resolution.',
+  alternates: { canonical: '/terms' },
 };
 
 // CMS page name under /api/public/pages/<name> — matches the admin seed label.

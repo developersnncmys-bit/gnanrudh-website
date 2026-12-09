@@ -80,7 +80,7 @@ const FAQS: { q: string; a: string }[] = [
   },
   {
     q: 'Can I visit the atelier while my saree is being made?',
-    a: 'Yes. Clients in Nellore are warmly welcome at our Trunk Road boutique by appointment. For everyone else we send progress photographs every two weeks, and you can request a live video walkthrough with the weaver at any stage.',
+    a: 'Yes. Clients in Nellore are warmly welcome at our Magunta Layout boutique by appointment. For everyone else we send progress photographs every two weeks, and you can request a live video walkthrough with the weaver at any stage.',
   },
   {
     q: 'Which weaves can the GnanRudh atelier commission?',

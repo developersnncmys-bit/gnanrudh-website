@@ -73,8 +73,8 @@ export default function PaymentCancelledView() {
             <Link href="/shop" className="text-ink/55 hover:text-ink underline underline-offset-2">
               Back to catalogue
             </Link>
-            <a href="tel:+919876543210" className="text-ink/55 hover:text-ink underline underline-offset-2 tabular-nums">
-              +91 98765 43210
+            <a href="tel:+918106391919" className="text-ink/55 hover:text-ink underline underline-offset-2 tabular-nums">
+              +91 81063 91919
             </a>
           </div>
         </div>

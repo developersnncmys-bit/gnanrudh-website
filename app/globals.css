@@ -393,3 +393,16 @@ html.lenis body {
   transform: scaleY(1);
   transition: height 300ms ease, y 300ms ease;
 }
+
+/* Plain 404: hide the site chrome (nav, footer, back-to-top, promo splash)
+   and strip the fixed-nav top padding reserved by SiteShell's <main>. Scoped
+   to pages that render the not-found tree via the `.is-404-page` marker. */
+html:has(.is-404-page) header,
+html:has(.is-404-page) footer,
+html:has(.is-404-page) button[aria-label="Back to top"],
+html:has(.is-404-page) [aria-labelledby="promo-title"] {
+  display: none !important;
+}
+html:has(.is-404-page) main {
+  padding-top: 0 !important;
+}

@@ -2,10 +2,16 @@ import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import ShopView from '@/components/shop/ShopView';
 
+// F07 + F22 + section D of NNC/DEV/HGR/081226: single canonical per
+// page, "{Topic} | House of GnanRudh" title pattern (root layout
+// template appends the brand). Filter / sort query strings canonicalise
+// to the clean `/shop` route — those were the 22 duplicate URLs Google
+// was collapsing into one empty "Shop" page.
 export const metadata: Metadata = {
-  title: 'Shop · House Of GnanRudh',
+  title: 'Buy Sarees Online in India',
   description:
-    'Hand-woven heirloom sarees — Kanjeevaram, Banarasi, Mysore Silk, Mangalagiri, Pochampally, Gadwal, Patola, Fancy Sarees and Mixed Pattu drapes. Filter by collection, weave or price.',
+    'Browse every hand-woven saree at House of GnanRudh. Filter by weave, occasion and price. Free shipping across India.',
+  alternates: { canonical: '/shop' },
 };
 
 /**

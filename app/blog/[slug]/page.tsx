@@ -51,15 +51,27 @@ export async function generateMetadata({
   const { slug } = await params;
   const post = await loadPost(slug);
   if (!post) {
-    return { title: 'Story not found · House Of GnanRudh' };
+    // F24: 404 gets its own title so the root template doesn't double-brand.
+    return { title: 'Story Not Found', robots: { index: false, follow: false } };
   }
+  const canonical = `/blog/${post.slug}`;
   return {
-    title: `${post.title} · House Of GnanRudh`,
+    title: post.title,
     description: post.dek,
+    alternates: { canonical },
     openGraph: {
+      type: 'article',
+      url: canonical,
       title: post.title,
       description: post.dek,
-      images: [{ url: post.hero }],
+      images: [{ url: post.hero, width: 1200, alt: post.title }],
+      publishedTime: post.publishedAt,
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: post.title,
+      description: post.dek,
+      images: [post.hero],
     },
   };
 }

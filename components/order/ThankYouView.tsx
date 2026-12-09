@@ -248,11 +248,11 @@ export default function ThankYouView() {
             </span>.
           </span>
           <div className="flex items-center gap-3">
-            <a href="mailto:hello@houseofgnanrudh.com" className="font-semibold text-ink hover:text-maroon underline underline-offset-2">
-              hello@houseofgnanrudh.com
+            <a href="mailto:care@houseofgnanrudh.com" className="font-semibold text-ink hover:text-maroon underline underline-offset-2">
+              care@houseofgnanrudh.com
             </a>
-            <a href="tel:+919876543210" className="font-semibold text-ink hover:text-maroon underline underline-offset-2 tabular-nums">
-              +91 98765 43210
+            <a href="tel:+918106391919" className="font-semibold text-ink hover:text-maroon underline underline-offset-2 tabular-nums">
+              +91 81063 91919
             </a>
           </div>
         </div>

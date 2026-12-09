@@ -5,9 +5,10 @@ import { fetchCmsPage } from '@/lib/cms';
 import { parseCmsBody, isStubBody } from '@/lib/cms-markdown';
 
 export const metadata: Metadata = {
-  title: 'Contact Us · House Of GnanRudh',
+  title: 'Contact Us',
   description:
-    'Get in touch with House Of GnanRudh — email, phone, WhatsApp and the Nellore boutique address. Care team replies within one working day.',
+    'Call +91 81063 91919, email care@houseofgnanrudh.com or visit our Nellore store. Our care team replies within one working day.',
+  alternates: { canonical: '/contact' },
 };
 
 // Admin CMS page name — must match the label used in the admin seed /

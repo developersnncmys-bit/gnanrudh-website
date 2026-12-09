@@ -51,9 +51,29 @@ const sans = Raleway({
 // to `var(--font-display)` instead — see globals.css `:root { --font-hero }`.
 
 export const metadata: Metadata = {
-  title: 'House Of GnanRudh — Heirloom Sarees, Hand-Woven',
+  // F07 (NNC/DEV/HGR/081226): metadataBase makes every relative
+  // alternates.canonical / openGraph URL in per-page metadata resolve
+  // against the production host. Without it, Next falls back to
+  // localhost on preview builds and emits garbage canonicals.
+  metadataBase: new URL('https://houseofgnanrudh.com'),
+  // F22: standardised "{Page topic} | House of GnanRudh" pattern.
+  // Pages set the topic half via `title: 'Topic'`; the template
+  // supplies the brand. Homepage uses the full default below.
+  title: {
+    default: 'Handloom Silk Sarees Online | House of GnanRudh',
+    template: '%s | House of GnanRudh',
+  },
   description:
-    'A house of heirloom silk sarees — Kanjeevaram, Banarasi, Mysore Silk, Mangalagiri, Pochampally, Gadwal, Patola, Fancy Sarees and Mixed Pattu drapes. Hand-woven, hand-finished, shipped worldwide.',
+    'Shop hand-woven Banarasi, Jamdani, Kota and handloom cotton sarees from House of GnanRudh, Nellore. Free shipping across India, worldwide delivery.',
+  // Homepage canonical. Every other route overrides this via its own
+  // `alternates.canonical: '/<path>'` — F07 one-canonical-per-page rule.
+  alternates: { canonical: '/' },
+  openGraph: {
+    type: 'website',
+    siteName: 'House of GnanRudh',
+    locale: 'en_IN',
+  },
+  twitter: { card: 'summary_large_image' },
   icons: {
     // Favicon on a baked-in brand-green tile (#012d20, 512×512, 8% padding).
     // Flat brand surface keeps the crest on-brand and readable against both

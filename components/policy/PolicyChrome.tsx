@@ -140,7 +140,7 @@ export function PolicyContactStrip({
       {/* Contact rows — three action cards side by side */}
       <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-ink/10">
         <a
-          href="mailto:hello@houseofgnanrudh.com"
+          href="mailto:care@houseofgnanrudh.com"
           className="group flex flex-col items-center text-center px-5 py-6 hover:bg-white transition-colors"
         >
           <span aria-hidden className="w-11 h-11 rounded-full bg-white border border-ink/15 flex items-center justify-center text-ink group-hover:bg-ink group-hover:text-white group-hover:border-ink transition-colors">
@@ -150,12 +150,12 @@ export function PolicyContactStrip({
             Email us
           </div>
           <div className="mt-1 text-sm font-semibold text-ink group-hover:text-maroon-deep transition-colors break-all">
-            hello@houseofgnanrudh.com
+            care@houseofgnanrudh.com
           </div>
         </a>
 
         <a
-          href="tel:+919876543210"
+          href="tel:+918106391919"
           className="group flex flex-col items-center text-center px-5 py-6 hover:bg-white transition-colors"
         >
           <span aria-hidden className="w-11 h-11 rounded-full bg-white border border-ink/15 flex items-center justify-center text-ink group-hover:bg-ink group-hover:text-white group-hover:border-ink transition-colors">
@@ -165,7 +165,7 @@ export function PolicyContactStrip({
             Call us
           </div>
           <div className="mt-1 text-sm font-semibold text-ink group-hover:text-maroon-deep transition-colors tabular-nums">
-            +91 98765 43210
+            +91 81063 91919
           </div>
         </a>
 

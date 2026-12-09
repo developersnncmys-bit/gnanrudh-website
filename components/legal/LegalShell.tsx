@@ -121,17 +121,17 @@ export default function LegalShell({
             <div className="mt-12 pt-6 border-t border-ink/10 text-base md:text-lg text-ink/75 leading-relaxed">
               Questions? Email{' '}
               <a
-                href="mailto:hello@houseofgnanrudh.com"
+                href="mailto:care@houseofgnanrudh.com"
                 className="underline underline-offset-2 text-ink hover:text-maroon-deep font-semibold"
               >
-                hello@houseofgnanrudh.com
+                care@houseofgnanrudh.com
               </a>{' '}
               or call{' '}
               <a
-                href="tel:+919876543210"
+                href="tel:+918106391919"
                 className="underline underline-offset-2 text-ink hover:text-maroon-deep font-semibold tabular-nums"
               >
-                +91 98765 43210
+                +91 81063 91919
               </a>{' '}
               (Monday – Saturday · 10:00 AM – 9:00 PM · Sunday · 11:00 AM – 8:00 PM (IST)).
             </div>

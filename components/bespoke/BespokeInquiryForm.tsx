@@ -117,7 +117,7 @@ export default function BespokeInquiryForm() {
     } catch {
       setSubmit({
         kind: 'error',
-        message: 'Something went wrong. Please try again or email hello@houseofgnanrudh.com.',
+        message: 'Something went wrong. Please try again or email care@houseofgnanrudh.com.',
       });
     }
   };

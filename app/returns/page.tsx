@@ -9,9 +9,10 @@ import { fetchCmsPage } from '@/lib/cms';
 import { parseCmsBody, isStubBody } from '@/lib/cms-markdown';
 
 export const metadata: Metadata = {
-  title: 'Return, Replacement & Refund Policy · House Of GnanRudh',
+  title: 'Return, Replacement and Refund Policy',
   description:
-    'House Of GnanRudh return, replacement and refund policy — eligibility, 48-hour window, mandatory unboxing video, refund timelines and contact information.',
+    'House of GnanRudh return, replacement and refund policy: eligibility, 48-hour window, mandatory unboxing video, refund timelines and contact information.',
+  alternates: { canonical: '/returns' },
 };
 
 // Admin CMS page name — non-stub body overrides the bespoke page below.
@@ -122,19 +123,19 @@ function ReturnsFallback() {
             <li>
               <strong>Email:</strong>{' '}
               <a
-                href="mailto:hello@houseofgnanrudh.com"
+                href="mailto:care@houseofgnanrudh.com"
                 className="text-maroon-deep underline underline-offset-2 font-semibold"
               >
-                hello@houseofgnanrudh.com
+                care@houseofgnanrudh.com
               </a>
             </li>
             <li>
               <strong>WhatsApp:</strong>{' '}
               <a
-                href="tel:+919876543210"
+                href="tel:+918106391919"
                 className="text-maroon-deep underline underline-offset-2 font-semibold"
               >
-                +91 98765 43210
+                +91 81063 91919
               </a>
             </li>
           </ul>

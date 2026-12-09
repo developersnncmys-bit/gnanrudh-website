@@ -9,11 +9,16 @@ const MOBILE_RE = /^[6-9]\d{9}$/;
 
 // Fallbacks used when the admin hasn't populated Settings → Store yet.
 // Hours aren't admin-managed so they stay hardcoded.
+// F04 (NNC/DEV/HGR/081226): fallback mirrors the Google Business
+// Profile so the first-paint HTML never ships the pre-SEO placeholder
+// NAP (Shop No. 12 · Trunk Road · 98765 43210 · hello@) that the crawl
+// caught. useLiveStoreSettings overrides each field as soon as
+// `/api/public/settings/store` resolves.
 const FALLBACK = {
-  name: 'House Of GnanRudh',
-  address: 'Shop No. 12, Trunk Road\nNellore, Andhra Pradesh 524001\nIndia',
-  phoneLabel: '+91 98765 43210',
-  email: 'hello@houseofgnanrudh.com',
+  name: 'House of GnanRudh',
+  address: '1st Floor, Sreeman Enclave, Opp Varamahalakshmi, Above Coffee Day, Magunta Layout\nNellore, Andhra Pradesh 524003\nIndia',
+  phoneLabel: '+91 81063 91919',
+  email: 'care@houseofgnanrudh.com',
 };
 
 const telHref = (phone: string) => `tel:${phone.replace(/[^+\d]/g, '')}`;

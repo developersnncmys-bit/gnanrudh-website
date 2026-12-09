@@ -26,15 +26,15 @@ import { SAREES, formatINR } from '@/lib/sarees';
 import { useLiveCategories, useLivePriceRanges, useLiveOccasions, useLiveSarees } from '@/lib/catalog';
 import { CART_DISABLED, WISHLIST_DISABLED } from '@/lib/soft-launch';
 
-// Popular Choices — surfaced in the search panel as quick-filter pills.
-// Each entry drops the visitor onto /shop with the right query param.
+// F09 (NNC/DEV/HGR/081226): used to list Kanjivaram, Mysore Silk and
+// Patola — three weaves the SEO crawl flagged as having zero live
+// products. Trimmed to channel-agnostic entries that always resolve
+// (All sarees + the Bridal tier). Live categories overwrite this when
+// the API resolves; this fallback only shows during the pre-hydration
+// moment on a cold connection.
 const POPULAR_CHOICES = [
   { label: 'Silk Sarees', href: '/shop' },
-  { label: 'Kanchipuram / Kanjivaram', href: '/shop?weave=Kanjivaram' },
-  { label: 'Banarasi Sarees', href: '/shop?weave=Banarasi' },
   { label: 'Wedding Sarees', href: '/shop?tier=bridal' },
-  { label: 'Mysore Silk', href: '/shop?weave=Mysore+Silk' },
-  { label: 'Patola Sarees', href: '/shop?weave=Patola' },
 ];
 
 // Tier categories — kept as a separate array so they can carry a subtle
@@ -60,17 +60,18 @@ const SOFT_LAUNCH = true;
 // once the response lands.
 type WeaveLink = { href: string; label: string; accent?: 'maroon' | 'box'; live?: boolean };
 
+// F09: fallback dropped to just the shell (Home / New Arrivals / Shop
+// All / Occasions / Sale). The middle category links are populated at
+// runtime from /api/public/categories, filtered to visible rows that
+// actually hold at least one product. If the live fetch is still in
+// flight on a cold navigation, the menu briefly renders without the
+// weave links rather than showing eight dead weaves the SEO crawl
+// flagged (Kanjivaram, Mysore Silk, Mangalagiri, Pochampally, Gadwal,
+// Patola, Fancy Sarees, Mixed Pattu — none of which currently ship
+// products). The live list fills in as soon as the response resolves.
 const WEAVE_LINKS_FALLBACK: WeaveLink[] = [
   { href: '/', label: 'Home' },
   { href: '/shop?sort=new', label: 'New Arrivals' },
-  { href: '/shop?weave=Kanjivaram', label: 'Kanjeevaram' },
-  { href: '/shop?weave=Banarasi', label: 'Banarasi' },
-  { href: '/shop?weave=Mysore+Silk', label: 'Mysore Silk' },
-  { href: '/shop?weave=Mangalagiri', label: 'Mangalagiri' },
-  { href: '/shop?weave=Pochampally', label: 'Pochampally' },
-  { href: '/shop?weave=Gadwal', label: 'Gadwal' },
-  { href: '/shop?weave=Patola', label: 'Patola' },
-  { href: '/shop?weave=Fancy+Sarees', label: 'Fancy Sarees' },
   { href: '/shop', label: 'Shop All' },
   { href: '/shop?view=occasions', label: 'Occasions' },
   { href: '/shop?sale=1', label: 'Sale', accent: 'box' },
@@ -260,11 +261,28 @@ function NavInner({ searchParams }: { searchParams: URLSearchParams | null }) {
         href: `/shop?cat=${encodeURIComponent(c._id)}`,
       }))
     : POPULAR_CHOICES;
+  // F09 (NNC/DEV/HGR/081226): set of category ids that actually hold at
+  // least one live product. Derived from the live sarees stream so we
+  // never surface a category tile / menu link that opens an empty grid
+  // — the SEO crawl flagged eight such dead weaves (Kanjivaram, Mysore
+  // Silk, Mangalagiri, Pochampally, Gadwal, Patola, Fancy Sarees, Mixed
+  // Pattu) in the mega-menu even though those categories had no stock.
+  // `region` is what mapProductToSaree writes into the saree from the
+  // product's `cat` field, so this matches the category _id the menu
+  // keys by.
+  const activeCategoryIds = new Set(
+    liveSarees.map((s) => String(s.region || '')).filter(Boolean),
+  );
   // Mega-menu + mobile drawer "Shop by Weave" tiles. Swaps the static
   // tile list for the admin categories when available, falls back to
   // the ShopAllMegaMenu's shipped defaults otherwise. Same treatment
   // for the "Shop by Price" group from the PriceRanges collection.
-  const shopAllGroups = buildShopAllGroups(liveCategories, livePriceRanges, liveOccasions);
+  const shopAllGroups = buildShopAllGroups(
+    liveCategories,
+    livePriceRanges,
+    liveOccasions,
+    activeCategoryIds,
+  );
   // Occasions mega-menu + drawer — sidebar parents come from the admin's
   // top-level occasions; sub-occasion tiles stay from the shipped GROUPS
   // (matched case-insensitively by id/label) until sub-occasions are wired.
@@ -275,11 +293,19 @@ function NavInner({ searchParams }: { searchParams: URLSearchParams | null }) {
   // "More" dropdown so the row stops wrapping once the catalogue grows.
   const CATEGORY_CAP = 5;
   const middleCategories: WeaveLink[] = liveCategories.length
-    ? liveCategories.map((c) => ({
-        href: `/shop?cat=${encodeURIComponent(c._id)}`,
-        label: c.name,
-        live: true,
-      }))
+    ? liveCategories
+        // F09: only surface categories the admin has marked visible AND
+        // that currently hold at least one live product. While live sarees
+        // are still loading (activeCategoryIds empty), skip the product-
+        // count filter so the menu doesn't flicker empty between the
+        // categories response and the sarees response.
+        .filter((c) => c.visible !== false)
+        .filter((c) => !activeCategoryIds.size || activeCategoryIds.has(c._id))
+        .map((c) => ({
+          href: `/shop?cat=${encodeURIComponent(c._id)}`,
+          label: c.name,
+          live: true,
+        }))
     : WEAVE_LINKS_FALLBACK.slice(
         WEAVE_LINKS_SHELL_HEAD.length,
         WEAVE_LINKS_FALLBACK.length - WEAVE_LINKS_SHELL_TAIL.length,

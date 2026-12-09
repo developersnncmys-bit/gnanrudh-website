@@ -12,9 +12,10 @@ import { parseCmsBody, isStubBody } from '@/lib/cms-markdown';
 import { API_URL, type ServerHomeBanner } from '@/lib/api';
 
 export const metadata: Metadata = {
-  title: 'About Us · House Of GnanRudh',
+  title: 'About Us, A Saree House from Nellore',
   description:
-    'House Of GnanRudh is a family-run saree house from Nellore, Andhra Pradesh — curating handloom silks and cottons from the looms of Kanchipuram, Varanasi, Pochampally and Dhaka, delivered worldwide.',
+    'House of GnanRudh is a family-run saree house from Nellore curating handloom silks and cottons from India’s weaving clusters.',
+  alternates: { canonical: '/about' },
 };
 
 const founders: { name: string; role: string; quote: string }[] = [
